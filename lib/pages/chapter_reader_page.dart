@@ -702,6 +702,15 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
                   ],
                 ),
               ),
+              // v1669：设备差异提示（TA 11-29裁决：荣耀系统TTS句间顺滑/
+              // 联想停顿长建议用硅基——设备引擎特性不同，无法代码根治）
+              if (engine == 'native')
+                const Padding(
+                  padding: EdgeInsets.only(top: 8),
+                  child: Text('部分机型（如联想平板）系统TTS句间停顿较长，'
+                      '属设备引擎特性——建议这类机型用硅基流动TTS。',
+                      style: TextStyle(fontSize: 12, color: Colors.orange)),
+              ),
               if (engine == 'silicon') ...[
                 const SizedBox(height: 8),
                 TextField(
