@@ -1104,6 +1104,28 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    // v1676：存量弧线概述补主题行——AI长输出漂移丢【弧线主题】首行（用户实测
+    // 弧线1/2六维演进在但缺首行），加载时用arc.title（功能名主题）幂等补齐
+    if (arcScan != null && arcAnalyses.isNotEmpty) {
+      var patched = 0;
+      for (final a in arcScan!.arcs) {
+        final d = arcAnalyses[a.number.toString()]
+            ?.metadata?['arc_summary_detailed']
+            ?.toString();
+        final t = d?.trimLeft() ?? '';
+        if (t.isNotEmpty && !t.startsWith('【弧线主题】')) {
+          arcAnalyses[a.number.toString()]!.metadata![
+                  'arc_summary_detailed'] =
+              '【弧线主题】${a.title}\n$t';
+          patched++;
+        }
+      }
+      if (patched > 0) {
+        saveArcAnalyses();
+        apiLog('↻ v1676：$patched条弧线概述已补【弧线主题】首行（用弧线标题兜底）');
+      }
+    }
+
     // v1154：世界状态账本
     final ledgerJson = storage.readFile('${p}state_ledger.json');
     if (ledgerJson != null && ledgerJson.isNotEmpty) {
