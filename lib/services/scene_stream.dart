@@ -1044,6 +1044,21 @@ Future<void> groupArcsFromScenes({
           state.setSceneStreamBusy(false);
           return;
         }
+        // v1678：分组结果先行落盘——零件三任务+对账约8分钟窗口内杀进程/挂死
+        // =分组成果全丢（用户实测：对账完成但"💾已保存"日志未出即重启=弧线页空）。
+        // 分组解析出弧线先落arcScan+推进断点；零件提取中途中断走增量续跑：
+        // 自动恢复弧线+零件判缺补提取（v1164既有逻辑），不用从头重分
+        if (state.arcScan == null || !identical(state.arcScan!.arcs, arcs)) {
+          state.arcScan = ArcScan(
+            arcs: List.of(arcs),
+            scannedChapterCount: (gs.last.endChapter as num).toInt(),
+            overallSummary: '',
+          );
+          state.saveArcScan();
+          state.saveArcAnalyses();
+          state.refresh();
+          log('💾 分组先行落盘：场景$cursor-$to已分组，共${arcs.length}条弧线（零件提取中断可增量续跑）');
+        }
         // v495滚动分步提取（用户裁决：生成弧线1全部内容再生成弧线2）——
         // 本批新闭合的弧线立即提取零件，不用等全部组完
         for (final a in arcs) {
