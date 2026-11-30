@@ -1657,6 +1657,10 @@ class AppState extends ChangeNotifier {
         p = 'books/$bookGuard/'; // 写回任务所属原书
       }
       storage.writeFile('${p}arc_scan.json', jsonEncode(arcScan!.toJson()));
+    } else {
+      // v1672：null分支此前静默跳过——内存清了但磁盘旧arc_scan.json原样保留，
+      // 重启/装新版读回=旧弧线复活（重扫场景入口实测）。null=清空语义，落盘同步清
+      storage.deleteFile('${storage.bookPath}arc_scan.json');
     }
   }
 

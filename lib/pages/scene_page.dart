@@ -614,18 +614,11 @@ class _ScenePageState extends State<ScenePage>
       try {
         state.globalScenes = [];
         state.globalSceneScannedUpTo = 0;
-        // v505b：场景流重扫=旧场景划分作废——同步清两容器（旧shots.text残留
-        // 会被分镜页/创作切片优先读到=用户看到的"切片内容不对"根因）
-        state.arcScenes = {};
-        state.arcAnalyses = {};
-        // v521b：旧弧线分组结果同步作废（arcScan残留=幽灵弧线：统计7条只拆6条，
-        // 那条在两容器无场景数据被静默跳过）
-        state.arcScan = null;
-        // v654b：分组断点同步清零——此前只清arcScan不清globalGroupedUpTo,
-        // 重扫后菜单显示"生成弧线（从场景N继续）"而弧线列表为空(幽灵断点)
-        state.globalGroupedUpTo = 0;
-        state.saveArcScenes();
-        state.saveArcScan(); // 断点与arcScan=null一并落盘（防重启幽灵恢复）
+        // v1672：改走公共级联清理（此前手写清单漏三样：saveArcAnalyses没调=
+        // arc_analyses.json旧拆解残留、saveArcScan空值不删盘=旧arc_scan.json
+        // 重启读回旧弧线复活、伏笔/状态账本没清=重分后旧账污染——v1252同款事故）
+        // clearArcCascade全清分支：arcScan+断点+arcAnalyses+arcScenes+两账本+落盘
+        state.clearArcCascade();
         state.saveGlobalScenes();
         _addLog('✅ 场景流+旧拆解容器+旧弧线分组已清空（${state.chapters.length}章），启动重扫：步进${state.sceneStepSize}章/批');
         // v450：await+catch——同步段异常此前被then吞掉（清空后扫描没启动、
