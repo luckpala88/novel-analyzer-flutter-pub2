@@ -4,6 +4,7 @@ import '../utils/chinese_number.dart';
 /// 叙事分镜模型
 class Shot {
   String field; // v1313：字段标注（字段分镜新定义——"意外1"/"对策2"/"触底反弹"）
+  String theme; // v1670：分镜主题（命题作文式题目——本镜"写什么"的抽象写作母题，去专名可复用）
   String focus; // 聚焦点（内容层：原著具体内容；旧版分镜语义，新拆解为空）
   String shotType; // 镜头类型: 特写/近景/中景/远景/全景
   String pov; // 视角: 主角/配角/旁白/上帝视角
@@ -24,6 +25,7 @@ class Shot {
 
   Shot({
     this.field = '',
+    this.theme = '',
     this.how = '',
     this.focus = '',
     this.shotType = '',
@@ -46,6 +48,7 @@ class Shot {
   factory Shot.fromJson(Map<String, dynamic> json) {
     return Shot(
       field: json['field'] ?? '',
+      theme: json['theme'] ?? '',
       focus: json['focus'] ?? '',
       shotType: json['shot_type'] ?? json['shotType'] ?? '',
       pov: json['pov'] ?? '',
@@ -72,6 +75,7 @@ class Shot {
 
   Map<String, dynamic> toJson() => {
     if (field.isNotEmpty) 'field': field,
+    if (theme.isNotEmpty) 'theme': theme,
     if (how.isNotEmpty) 'how': how,
     'focus': focus,
     'shot_type': shotType,

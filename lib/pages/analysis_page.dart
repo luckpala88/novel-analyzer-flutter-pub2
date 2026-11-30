@@ -1418,6 +1418,9 @@ class _AnalysisPageState extends State<AnalysisPage>
           ),
           // 全部分行维度：9维度一行一个，与世界书推演条目格式对齐
           dimLine('🧩', '字段/Field', shot.fieldLabel, const Color(0xFF1E40AF)),
+          // v1670：分镜主题（命题作文式题目）——独立字段紧跟字段行
+          if (shot.theme.isNotEmpty)
+            dimLine('🏷', '主题/Theme', shot.theme, const Color(0xFF15803D)),
           dimLine('🎬', '镜头类型/Shot Type', shot.shotType, typeColor),
           dimLine('👁', '视角/POV', shot.pov, const Color(0xFF3730A3)),
           dimLine('📝', '内容/How', shot.howLabel, const Color(0xFF475569)),
@@ -1596,6 +1599,7 @@ class _AnalysisPageState extends State<AnalysisPage>
           // v1307：字段分镜一行制——"分镜N：意外1"（旧九维度行废除，空维度
           // 行在新定义下全是垃圾行；旧维度有值的存量条目兼容显示）
           sb.write('分镜${i + 1}：${sh.fieldLabel}');
+          if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
           if (sh.shotType.isNotEmpty) sb.write('｜镜头类型：${sh.shotType}');
           if (sh.info.isNotEmpty) sb.write('｜内容：${sh.howLabel}');
           if (sh.intent.isNotEmpty) sb.write('｜意图：${sh.intent}');
@@ -1837,6 +1841,7 @@ class _AnalysisPageState extends State<AnalysisPage>
           final sh = sc.shots[i];
           // v1307：字段分镜一行制（同直写条目）
           sb.write('分镜${i + 1}：${sh.fieldLabel}');
+          if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
           if (sh.shotType.isNotEmpty) sb.write('｜镜头类型：${sh.shotType}');
           if (sh.info.isNotEmpty) sb.write('｜内容：${sh.howLabel}');
           if (sh.intent.isNotEmpty) sb.write('｜意图：${sh.intent}');
