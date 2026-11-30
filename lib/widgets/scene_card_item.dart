@@ -6,7 +6,9 @@ import '../utils/v469_style.dart';
 
 /// v441：老版场景卡片行（v193分行布局——徽章+名称/概述完整/章范围+操作区）
 /// 场景页场景流与弧线页弧线卡片共用，保证视觉一致
-class SceneCardItem extends StatelessWidget {
+/// v1673：概述区默认折叠（用户要求——九字段后概述变长，卡多时占满屏；
+/// 点场景名行展开/收起，对齐v1017交手回合折叠模式+v1028精确回位）
+class SceneCardItem extends StatefulWidget {
   final Scene scene;
   final int index; // 显示序号（1-based）
   final VoidCallback? onView; // 切片查看
@@ -32,8 +34,53 @@ class SceneCardItem extends StatelessWidget {
   });
 
   @override
+  State<SceneCardItem> createState() => _SceneCardItemState();
+}
+
+class _SceneCardItemState extends State<SceneCardItem> {
+  // v1673：概述折叠态——默认收起（卡多浏览清爽），点场景名行toggle
+  bool _sumOpen = false;
+  // v1028同款：内容Key+实测高度——收起时"滚动位置-内容高度"精确回位
+  final GlobalKey _contentKey = GlobalKey();
+  double _contentHeight = 0;
+
+  /// v1028同款：收起——滚动位置精确回退"内容实测高度"，
+  /// 视线落回顾本被概述占据的起点（不依赖标题context存活）
+  void _collapseSummary() {
+    final scrollable = Scrollable.maybeOf(context);
+    final pos = scrollable?.position;
+    final before = pos?.pixels;
+    final removed = _contentHeight;
+    setState(() => _sumOpen = false);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (pos == null || before == null) return;
+      if (!pos.hasPixels || !pos.hasContentDimensions) return;
+      pos.jumpTo((before - removed).clamp(0.0, pos.maxScrollExtent));
+    });
+  }
+
+  @override
   Widget build(BuildContext context) {
+
+    final scene = widget.scene;
+    final index = widget.index;
+    final onView = widget.onView;
+    final onCutResume = widget.onCutResume;
+    final onRegenSummary = widget.onRegenSummary;
+    final onAnalyzeChoreo = widget.onAnalyzeChoreo;
+    final onShots = widget.onShots;
+    final trailing = widget.trailing;
     final hasShots = scene.shots.isNotEmpty;
+    // v1028同款：展开期间逐帧实测内容高度（收起时按此精确回退滚动位置）
+    if (_sumOpen) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_sumOpen) return;
+        final ctx = _contentKey.currentContext;
+        if (ctx != null) {
+          _contentHeight = ctx.size?.height ?? 0;
+        }
+      });
+    }
     return Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       padding: const EdgeInsets.all(10),
@@ -45,8 +92,19 @@ class SceneCardItem extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 行1：场景徽章+名称（完整换行显示）
-          Row(
+          // 行1：场景徽章+名称（完整换行显示；v1673点本行折叠/展开概述）
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: scene.summary.isEmpty
+                ? null
+                : () {
+                    if (_sumOpen) {
+                      _collapseSummary();
+                      return;
+                    }
+                    setState(() => _sumOpen = true);
+                  },
+            child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
@@ -78,6 +136,18 @@ class SceneCardItem extends StatelessWidget {
                   ),
                 ),
               ),
+              // v1673：概述折叠箭头（收起▸/展开▾）
+              if (scene.summary.isNotEmpty) ...[
+                Text(
+                  _sumOpen ? '▾' : '▸',
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: V469Style.textMuted,
+                  ),
+                ),
+                const SizedBox(width: 2),
+              ],
               if (trailing != null) ...[
                 trailing!,
                 const SizedBox(width: 2),
@@ -121,8 +191,14 @@ class SceneCardItem extends StatelessWidget {
               ),
             ],
           ),
-          // 行2：概述完整显示（不截断）
-          if (scene.summary.isNotEmpty) ...[
+          ),
+          // 行2：概述（v1673默认折叠——点场景名行展开；v1028 contentKey精确回位）
+          if (_sumOpen && scene.summary.isNotEmpty) ...[
+            KeyedSubtree(
+              key: _contentKey,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
             const SizedBox(height: 5),
             const Text(
               '📋 场景概述',
@@ -138,6 +214,25 @@ class SceneCardItem extends StatelessWidget {
               fontSize: 11.5,
               height: 1.5,
               baseColor: V469Style.textSec,
+            ),
+            // v1008同款：长内容底部收起键——浏览到尾不用滚回顶部
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: _collapseSummary,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 5),
+                child: Text(
+                  '▲ 收起',
+                  style: TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w700,
+                    color: V469Style.textMuted,
+                  ),
+                ),
+              ),
+            ),
+                ],
+              ),
             ),
           // v1249：场景目的展示块废除（逐场景目的删）；v882：逐场景目的标注（分组产出，v1218原"编排"名）
           // v1017：默认折叠——点标题展开+底部收起键（对齐分镜页v1006）
