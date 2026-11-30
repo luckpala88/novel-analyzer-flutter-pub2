@@ -524,8 +524,9 @@ class _ScenePageState extends State<ScenePage>
                                 ),
                                 onCutResume: () =>
                                     _confirmCutResume(state, i),
-                                onRegenSummary: () =>
-                                    _regenSceneSummary(state, i),
+                                // v1677：重概述废除（用户裁决）——按钮已封存，回滚=解注释
+                                // onRegenSummary: () =>
+                                //     _regenSceneSummary(state, i),
                                 onShots: () => _showSceneShots(
                                     context, state.globalScenes[i], i + 1),
                                 // v1272：交手回合分析废除——回调置空封存（回滚=解注释）

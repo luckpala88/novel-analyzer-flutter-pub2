@@ -87,7 +87,21 @@ class _SceneCardItemState extends State<SceneCardItem> {
         }
       });
     }
-    return Container(
+    // v1677：整卡点击折叠/展开概述（点卡片空白处也可展开）——卡内子按钮
+    // （切片/分镜徽章/重概述/剪断重扫/▲收起）是嵌套GestureDetector子级，
+    // 手势竞技场子级优先，互不干扰
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: scene.summary.isEmpty
+          ? null
+          : () {
+              if (_sumOpen) {
+                _collapseSummary();
+                return;
+              }
+              setState(() => _sumOpen = true);
+            },
+      child: Container(
       margin: const EdgeInsets.fromLTRB(12, 6, 12, 0),
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
@@ -98,19 +112,8 @@ class _SceneCardItemState extends State<SceneCardItem> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 行1：场景徽章+名称（完整换行显示；v1673点本行折叠/展开概述）
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: scene.summary.isEmpty
-                ? null
-                : () {
-                    if (_sumOpen) {
-                      _collapseSummary();
-                      return;
-                    }
-                    setState(() => _sumOpen = true);
-                  },
-            child: Row(
+          // 行1：场景徽章+名称（完整换行显示；v1677整卡点击折叠/展开概述）
+          Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               Container(
@@ -145,7 +148,7 @@ class _SceneCardItemState extends State<SceneCardItem> {
               // v1673：概述折叠箭头（收起▸/展开▾）
               if (scene.summary.isNotEmpty) ...[
                 Text(
-                  _sumOpen ? '∧' : '∨',
+                  _sumOpen ? '▲' : '▼',
                   style: TextStyle(
                     fontSize: 14,
                     fontWeight: FontWeight.w700,
@@ -196,7 +199,6 @@ class _SceneCardItemState extends State<SceneCardItem> {
                 ),
               ),
             ],
-          ),
           ),
           // 行2：概述（v1673默认折叠——点场景名行展开；v1028 contentKey精确回位）
           if (_sumOpen && scene.summary.isNotEmpty) ...[
@@ -289,21 +291,22 @@ class _SceneCardItemState extends State<SceneCardItem> {
                     ),
                   ),
                 ),
-              // v819：单场景概述重生成（切片重喂，边界/弧线不动）
-              if (onRegenSummary != null)
-                GestureDetector(
-                  onTap: onRegenSummary,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 5),
-                    child: Text(
-                      '↻ 重概述',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFF0E7490),
-                      ),
-                    ),
-                  ),
-                ),
+              // v1677：重概述按钮废除（用户裁决：没什么用了）——v819单场景概述重生成
+              // 回滚=解注释下方块+调用点scene_page传参
+              // if (onRegenSummary != null)
+              //   GestureDetector(
+              //     onTap: onRegenSummary,
+              //     child: const Padding(
+              //       padding: EdgeInsets.symmetric(horizontal: 5),
+              //       child: Text(
+              //         '↻ 重概述',
+              //         style: TextStyle(
+              //           fontSize: 10,
+              //           color: Color(0xFF0E7490),
+              //         ),
+              //       ),
+              //     ),
+              //   ),
               if (onCutResume != null)
                 GestureDetector(
                   onTap: onCutResume,
@@ -321,6 +324,7 @@ class _SceneCardItemState extends State<SceneCardItem> {
             ],
           ),
         ],
+      ),
       ),
     );
   }
