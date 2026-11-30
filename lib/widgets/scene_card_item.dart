@@ -40,6 +40,12 @@ class SceneCardItem extends StatefulWidget {
 class _SceneCardItemState extends State<SceneCardItem> {
   // v1673：概述折叠态——默认收起（卡多浏览清爽），点场景名行toggle
   bool _sumOpen = false;
+  // v1674：场景主题行提取——收起态卡片直接显示主题内容（弧线卡式副标题）
+  String get _themeLine {
+    final m = RegExp('【场景主题】([^\\n]*)')
+        .firstMatch(widget.scene.summary);
+    return (m?.group(1) ?? '').trim();
+  }
   // v1028同款：内容Key+实测高度——收起时"滚动位置-内容高度"精确回位
   final GlobalKey _contentKey = GlobalKey();
   double _contentHeight = 0;
@@ -139,9 +145,9 @@ class _SceneCardItemState extends State<SceneCardItem> {
               // v1673：概述折叠箭头（收起▸/展开▾）
               if (scene.summary.isNotEmpty) ...[
                 Text(
-                  _sumOpen ? '▾' : '▸',
+                  _sumOpen ? '∧' : '∨',
                   style: TextStyle(
-                    fontSize: 11,
+                    fontSize: 14,
                     fontWeight: FontWeight.w700,
                     color: V469Style.textMuted,
                   ),
@@ -240,6 +246,22 @@ class _SceneCardItemState extends State<SceneCardItem> {
           // if (scene.choreo.isNotEmpty) ...[
           //   _ChoreoFoldSection(choreo: scene.choreo),
           // ],
+          ],
+          // v1674：收起态主题行——卡片上直接可见场景主题内容（弧线卡式副标题，
+          // 金棕对齐FieldColoredText场景字段色）；展开态概述里已有【场景主题】不重复
+          if (!_sumOpen && _themeLine.isNotEmpty) ...[
+            const SizedBox(height: 4),
+            Padding(
+              padding: const EdgeInsets.only(left: 2),
+              child: Text(
+                '🏷 $_themeLine',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+            ),
           ],
           // 行3：章节范围+剪断重扫键
           const SizedBox(height: 6),
