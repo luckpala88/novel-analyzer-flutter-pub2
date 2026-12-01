@@ -1770,9 +1770,6 @@ class _ChatPageState extends State<ChatPage>
             },
           ),
           writerStyleButton(context, state), // v953：聚焦作家（聊天即训练场）
-          MiniButton(label: '导出/导入', onTap: () => _exportImportMenu(state)),
-          // v1593：市场榜单——飞卢原生直抓/七猫番茄起点内置浏览器
-          MiniButton(label: '📉榜单', onTap: () => _marketRankMenu(state)),
           // v1505：刷新键——从盘上重读会话（保持当前会话），卡顿/丢楼层时点一下救
           MiniButton(
               label: '刷新',
