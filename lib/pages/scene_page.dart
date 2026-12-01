@@ -986,9 +986,9 @@ class _SceneThinkingSheetState extends State<_SceneThinkingSheet> {
                             ],
                           ),
                   )
-                : SelectionArea(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                : SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
+                    child: SelectionArea(
                       child: FieldColoredText(
                         text: sc.thinking,
                         fontSize: 13,
