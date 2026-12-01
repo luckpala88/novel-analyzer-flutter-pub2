@@ -530,9 +530,6 @@ class _ScenePageState extends State<ScenePage>
                                 //     _regenSceneSummary(state, i),
                                 onShots: () => _showSceneShots(
                                     context, state.globalScenes[i], i + 1),
-                                // v1681：作者思路复盘弹层
-                                onThinking: () => _showSceneThinking(
-                                    context, state, i),
                                 // v1272：交手回合分析废除——回调置空封存（回滚=解注释）
                                 // onAnalyzeChoreo: () => analyzeSceneChoreo(
                                 //   state: state,
@@ -559,17 +556,6 @@ class _ScenePageState extends State<ScenePage>
           ],
         ),
       ),
-    );
-  }
-
-  /// v1681：作者思路复盘弹层——围绕场景主题逐分镜扣题/庸手对照/作者这么写；
-  /// 未生成可生成，已生成可看可重新生成；弹层关闭任务继续跑，完成落盘自动刷新
-  void _showSceneThinking(BuildContext context, AppState state, int i) {
-    showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      showDragHandle: true,
-      builder: (ctx) => _SceneThinkingSheet(state: state, index: i),
     );
   }
 
@@ -846,161 +832,4 @@ class _ScenePageState extends State<ScenePage>
     );
   }
 
-}
-
-
-/// v1681：作者思路复盘弹层——围绕场景主题逐分镜三段式（扣题/庸手会怎样/作者这么写）
-class _SceneThinkingSheet extends StatefulWidget {
-  final AppState state;
-  final int index; // 0-based
-  const _SceneThinkingSheet({required this.state, required this.index});
-
-  @override
-  State<_SceneThinkingSheet> createState() => _SceneThinkingSheetState();
-}
-
-class _SceneThinkingSheetState extends State<_SceneThinkingSheet> {
-  bool _loading = false;
-
-  Scene get _scene {
-    final i = widget.index.clamp(0, widget.state.globalScenes.length - 1);
-    return widget.state.globalScenes[i];
-  }
-
-  Future<void> _run(AppState state) async {
-    if (_loading) return;
-    setState(() => _loading = true);
-    await analyzeSceneThinking(state: state, index: widget.index, log: (m) {
-      if (kDebugMode) debugPrint('[思路] $m');
-    });
-    if (mounted) setState(() => _loading = false);
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final state = widget.state;
-    final sc = _scene;
-    final themeMatch =
-        RegExp('【场景主题】([^\\n]*)').firstMatch(sc.summary);
-    final theme = (themeMatch?.group(1) ?? '').trim();
-    final media = MediaQuery.of(context);
-    return SizedBox(
-      height: media.size.height * 0.85,
-      width: media.size.width,
-      child: Column(
-        children: [
-          // 标题行：场景N·思路复盘 + 生成/重新生成按钮
-          Padding(
-            padding: const EdgeInsets.fromLTRB(12, 0, 8, 6),
-            child: Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    '场景${widget.index + 1}·作者思路${theme.isEmpty ? '' : '｜$theme'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 13,
-                      fontWeight: FontWeight.w700,
-                      color: V469Style.textMain,
-                    ),
-                  ),
-                ),
-                if (_loading)
-                  const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 8),
-                    child: SizedBox(
-                      width: 14,
-                      height: 14,
-                      child: CircularProgressIndicator(strokeWidth: 2),
-                    ),
-                  )
-                else
-                  GestureDetector(
-                    onTap: () => _run(state),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 8),
-                      child: Text(
-                        sc.thinking.trim().isEmpty ? '▶ 生成' : '↻ 重新生成',
-                        style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w600,
-                          color: V469Style.accent,
-                        ),
-                      ),
-                    ),
-                  ),
-                const SizedBox(width: 8),
-              ],
-            ),
-          ),
-          if (_loading)
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 12),
-              child: LinearProgressIndicator(minHeight: 2),
-            ),
-          // 主题是纲——无主题行时的提示
-          if (theme.isEmpty && !_loading)
-            Padding(
-              padding: const EdgeInsets.fromLTRB(12, 0, 12, 4),
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Text(
-                  '⚠ 本场景无【场景主题】行——AI将从正文自行提炼题目后围绕它复盘',
-                  style: TextStyle(fontSize: 10, color: Colors.orange[800]),
-                ),
-              ),
-            ),
-          Expanded(
-            child: sc.thinking.trim().isEmpty
-                ? Center(
-                    child: _loading
-                        ? Text(
-                            '作者思路复盘生成中…',
-                            style: TextStyle(
-                                fontSize: 12, color: V469Style.textMuted),
-                          )
-                        : Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.route_outlined,
-                                  size: 48, color: Colors.grey[400]),
-                              const SizedBox(height: 12),
-                              Text(
-                                '围绕场景主题逐分镜复盘作者写作思路',
-                                style: TextStyle(
-                                    fontSize: 12,
-                                    color: V469Style.textMuted),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                '扣题（这镜为题目干的活）· 庸手会怎样 · 作者这么写',
-                                style: TextStyle(
-                                    fontSize: 10, color: Colors.grey[500]),
-                              ),
-                              const SizedBox(height: 12),
-                              TextButton(
-                                onPressed: () => _run(state),
-                                child: const Text('▶ 生成思路复盘'),
-                              ),
-                            ],
-                          ),
-                  )
-                : SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(12, 4, 12, 12),
-                    child: SelectionArea(
-                      child: FieldColoredText(
-                        text: sc.thinking,
-                        fontSize: 13,
-                        height: 1.5,
-                        baseColor: V469Style.textMain,
-                        variant: 'scene',
-                      ),
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
-  }
 }

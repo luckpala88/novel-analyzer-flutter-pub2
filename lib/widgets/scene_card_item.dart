@@ -16,7 +16,6 @@ class SceneCardItem extends StatefulWidget {
   final VoidCallback? onRegenSummary; // v819：单场景概述重生成（切片重喂，边界/弧线不动）
   final VoidCallback? onAnalyzeChoreo; // v901：场景内分镜交手回合分析（拆分镜后可用，v1218原"编排"）
   final VoidCallback? onShots; // v981：点分镜徽章查看该场景全部分镜完整内容
-  final VoidCallback? onThinking; // v1681：作者思路复盘（围绕主题逐分镜扣题/庸手对照）
   final Widget? trailing; // 行1右侧自定义区（默认分镜状态徽章）
   // v1249：scenePurpose参数废除（逐场景目的删，因果链概述承担）——字段保留兼容既有调用签名
   final String scenePurpose;
@@ -30,7 +29,6 @@ class SceneCardItem extends StatefulWidget {
     this.onRegenSummary,
     this.onAnalyzeChoreo,
     this.onShots,
-    this.onThinking,
     this.trailing,
     this.scenePurpose = '',
   });
@@ -77,8 +75,6 @@ class _SceneCardItemState extends State<SceneCardItem> {
     final onRegenSummary = widget.onRegenSummary;
     final onAnalyzeChoreo = widget.onAnalyzeChoreo;
     final onShots = widget.onShots;
-    final onThinking = widget.onThinking;
-    final hasThinking = scene.thinking.trim().isNotEmpty; // v1681：已复盘徽章态
     final trailing = widget.trailing;
     final hasShots = scene.shots.isNotEmpty;
     // v1028同款：展开期间逐帧实测内容高度（收起时按此精确回退滚动位置）
@@ -311,22 +307,6 @@ class _SceneCardItemState extends State<SceneCardItem> {
               //       ),
               //     ),
               //   ),
-              // v1681：作者思路复盘入口（已生成变绿✓态）
-              if (onThinking != null)
-                GestureDetector(
-                  onTap: onThinking,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Text(
-                      hasThinking ? '✓ 思路' : '🧭 思路',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: hasThinking ? Colors.green.shade700 : const Color(0xFF0E7490),
-                      ),
-                    ),
-                  ),
-                ),
               if (onCutResume != null)
                 GestureDetector(
                   onTap: onCutResume,

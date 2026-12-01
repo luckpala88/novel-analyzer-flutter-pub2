@@ -1685,8 +1685,13 @@ class _WritingPageState extends State<WritingPage>
     state.arcAnalyses.forEach((k, an) {
       for (final sc in an.scenes) {
         // if (sc.choreo.isNotEmpty) choreos.add(sc.choreo);
+        // v1683：三段式craft（作者这么写）=镜级手法（语义对位旧trick）；旧存量兜底
         for (final sh in sc.shots) {
-          if (sh.trick.isNotEmpty) tricks.add(sh.trick);
+          if (sh.craft.isNotEmpty) {
+            tricks.add(sh.craft);
+          } else if (sh.trick.isNotEmpty) {
+            tricks.add(sh.trick);
+          }
         }
       }
     });

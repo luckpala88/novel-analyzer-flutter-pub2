@@ -8,7 +8,10 @@ class Shot {
   String focus; // 聚焦点（内容层：原著具体内容；旧版分镜语义，新拆解为空）
   String shotType; // 镜头类型: 特写/近景/中景/远景/全景
   String pov; // 视角: 主角/配角/旁白/上帝视角
-  String how; // v1313：字段内容（该字段实例具体内容一句，原著专名）
+  String how; // v1313：字段内容（该字段实例具体内容一句，原著专名）——v1683废（被point/plain/craft三段式替代），旧存量兜底
+  String point; // v1683：扣题——这一镜在场景主题题目工程里干的活（工序动词开头一句）
+  String plain; // v1683：庸手会怎样——平庸写法的具体写法对照（禁空评）
+  String craft; // v1683：作者这么写——实际手法+为什么更妙（可引原文短语作证）
   String info; // 信息量: 补充/揭示/误导/回响（内容层；旧版分镜语义，新拆解为空）
   String intent; // 意图: 铺垫/推进/高潮/过渡/收束
   String transition; // 转场: 直接/时间跳/空间转/意识流
@@ -27,6 +30,9 @@ class Shot {
     this.field = '',
     this.theme = '',
     this.how = '',
+    this.point = '',
+    this.plain = '',
+    this.craft = '',
     this.focus = '',
     this.shotType = '',
     this.pov = '',
@@ -53,6 +59,9 @@ class Shot {
       shotType: json['shot_type'] ?? json['shotType'] ?? '',
       pov: json['pov'] ?? '',
       how: json['how'] ?? '',
+      point: json['point'] ?? '',
+      plain: json['plain'] ?? '',
+      craft: json['craft'] ?? '',
       info: json['info'] ?? '',
       intent: json['intent'] ?? '',
       transition: json['transition'] ?? '',
@@ -77,6 +86,9 @@ class Shot {
     if (field.isNotEmpty) 'field': field,
     if (theme.isNotEmpty) 'theme': theme,
     if (how.isNotEmpty) 'how': how,
+    if (point.isNotEmpty) 'point': point,
+    if (plain.isNotEmpty) 'plain': plain,
+    if (craft.isNotEmpty) 'craft': craft,
     'focus': focus,
     'shot_type': shotType,
     'pov': pov,
@@ -109,7 +121,6 @@ class Scene {
   int globalIndex; // v431：全局场景流序号（全书唯一，弧线分组引用；-1=弧线内局部场景）
   String changes; // v473：本场景关键变化/得失（供弧线概述与closure提炼）
   String choreo; // v878：交手回合（v1218原"编排"）——分镜级=入口出口/推进关系/详略取舍；v1205内容=逐回合交手记录（世界初设/期望/言行/手段/意外反应/升级）
-  String thinking; // v1681：作者思路复盘（学写作视角：围绕场景主题逐分镜——扣题/庸手会怎样/作者这么写三段式）
 
   bool continuation; // v437：跨窗口续写标记——与全局流最后场景合并，不持久化
 
@@ -126,7 +137,6 @@ class Scene {
     this.continuation = false,
     this.changes = '',
     this.choreo = '',
-    this.thinking = '',
   });
 
   factory Scene.fromJson(Map<String, dynamic> json) {
@@ -150,7 +160,6 @@ class Scene {
       continuation: json['continuation'] == true,
       changes: json['changes'] ?? '',
       choreo: json['choreo'] ?? '',
-      thinking: json['thinking'] ?? '',
     );
   }
 
@@ -166,7 +175,6 @@ class Scene {
     'end_text': endText,
     if (globalIndex >= 0) 'global_index': globalIndex,
     'changes': changes,
-    if (thinking.isNotEmpty) 'thinking': thinking,
   };
 }
 

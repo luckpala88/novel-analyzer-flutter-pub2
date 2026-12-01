@@ -1372,7 +1372,7 @@ class _AnalysisPageState extends State<AnalysisPage>
       );
     }
 
-    final typeColor = V469Style.shotTypeColor(shot.shotType);
+    // v1683：shotType维度废除（三段式替换）——typeColor随之退役
     return Container(
       margin: const EdgeInsets.only(left: 16, top: 4),
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
@@ -1416,63 +1416,21 @@ class _AnalysisPageState extends State<AnalysisPage>
               ),
             ],
           ),
-          // 全部分行维度：9维度一行一个，与世界书推演条目格式对齐
-          dimLine('🧩', '字段/Field', shot.fieldLabel, const Color(0xFF1E40AF)),
+          // v1683：三段式思路复盘（用户定稿完全替换九维）——field+theme+
+          // 扣题/庸手会怎样/作者这么写；旧how存量兜底一行
+          dimLine('🧩', '字段', shot.fieldLabel, const Color(0xFF1E40AF)),
           // v1670：分镜主题（命题作文式题目）——独立字段紧跟字段行
           if (shot.theme.isNotEmpty)
-            dimLine('🏷', '主题/Theme', shot.theme, const Color(0xFF15803D)),
-          dimLine('🎬', '镜头类型/Shot Type', shot.shotType, typeColor),
-          dimLine('👁', '视角/POV', shot.pov, const Color(0xFF3730A3)),
-          dimLine('📝', '内容/How', shot.howLabel, const Color(0xFF475569)),
-          dimLine('💡', '作者意图/Intent', shot.intent, const Color(0xFF92400E)),
-          // v889：手法/Trick显示（细节策略四问——拆分镜产出，创作AI的讲法规格）
-          if (shot.trick.isNotEmpty)
-            dimLine('🃏', '镜内表述策略/Trick', shot.trick, const Color(0xFFB45309)),
-          dimLine(
-            '✂️',
-            '转场手法/Transition',
-            shot.transition,
-            const Color(0xFF0F766E),
-          ),
-          dimLine(
-            '📏',
-            '篇幅/Length',
-            _fmtLength(shot.length),
-            const Color(0xFF7C3AED),
-          ),
-          dimLine(
-            '✍',
-            '文笔节奏/Prose Style',
-            shot.proseStyle,
-            const Color(0xFFDB2777),
-          ),
-          if (shot.voice.isNotEmpty)
-            dimLine(
-              '🎙',
-              '语感/Voice',
-              shot.voice,
-              const Color(0xFFB45309),
-            ),
-          if (shot.style.isNotEmpty)
-            dimLine(
-              '📐',
-              '文风/Style',
-              shot.style,
-              const Color(0xFF7C3AED),
-            ),
-          if (shot.ink.isNotEmpty)
-            dimLine(
-              '🖌',
-              '笔墨/Ink',
-              shot.ink,
-              const Color(0xFF0369A1),
-            ),
-          dimLine(
-            '🧩',
-            '功能抽象/Abstract',
-            shot.abstraction,
-            const Color(0xFF0F766E),
-          ),
+            dimLine('🏷', '主题', shot.theme, const Color(0xFF15803D)),
+          dimLine('🎯', '扣题', shot.point, const Color(0xFF0E7490)),
+          dimLine('🪶', '庸手会怎样', shot.plain, const Color(0xFF6B7280)),
+          dimLine('✍', '作者这么写', shot.craft, const Color(0xFFB45309)),
+          // v1683：旧存量how兜底（新拆数据point/plain/craft三段式）
+          if (shot.point.isEmpty &&
+              shot.plain.isEmpty &&
+              shot.craft.isEmpty &&
+              shot.howLabel.isNotEmpty)
+            dimLine('📝', '旧剖析', shot.howLabel, const Color(0xFF475569)),
           // v508c：切片查看（镜级锚定优先，回退场景切片——随时对照原文）
           Align(
             alignment: Alignment.centerLeft,
@@ -1600,11 +1558,14 @@ class _AnalysisPageState extends State<AnalysisPage>
           // 行在新定义下全是垃圾行；旧维度有值的存量条目兼容显示）
           sb.write('分镜${i + 1}：${sh.fieldLabel}');
           if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
-          if (sh.shotType.isNotEmpty) sb.write('｜镜头类型：${sh.shotType}');
-          if (sh.info.isNotEmpty) sb.write('｜内容：${sh.howLabel}');
-          if (sh.intent.isNotEmpty) sb.write('｜意图：${sh.intent}');
-          if (sh.transition.isNotEmpty) sb.write('｜转场：${sh.transition}');
-          if (sh.length.isNotEmpty) sb.write('｜篇幅：${sh.length}');
+          // v1683三段式（用户定稿替换旧维度）——扣题/庸手/作者这么写
+          if (sh.point.isNotEmpty) sb.write('｜扣题：${sh.point}');
+          if (sh.plain.isNotEmpty) sb.write('｜庸手：${sh.plain}');
+          if (sh.craft.isNotEmpty) sb.write('｜这么写：${sh.craft}');
+          if (sh.point.isEmpty &&
+              sh.plain.isEmpty &&
+              sh.craft.isEmpty &&
+              sh.howLabel.isNotEmpty) sb.write('｜内容：${sh.howLabel}');
           sb.writeln();
         }
         sb.writeln();
@@ -1842,11 +1803,14 @@ class _AnalysisPageState extends State<AnalysisPage>
           // v1307：字段分镜一行制（同直写条目）
           sb.write('分镜${i + 1}：${sh.fieldLabel}');
           if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
-          if (sh.shotType.isNotEmpty) sb.write('｜镜头类型：${sh.shotType}');
-          if (sh.info.isNotEmpty) sb.write('｜内容：${sh.howLabel}');
-          if (sh.intent.isNotEmpty) sb.write('｜意图：${sh.intent}');
-          if (sh.transition.isNotEmpty) sb.write('｜转场：${sh.transition}');
-          if (sh.length.isNotEmpty) sb.write('｜篇幅：${sh.length}');
+          // v1683三段式（同直写条目）——扣题/庸手/作者这么写
+          if (sh.point.isNotEmpty) sb.write('｜扣题：${sh.point}');
+          if (sh.plain.isNotEmpty) sb.write('｜庸手：${sh.plain}');
+          if (sh.craft.isNotEmpty) sb.write('｜这么写：${sh.craft}');
+          if (sh.point.isEmpty &&
+              sh.plain.isEmpty &&
+              sh.craft.isEmpty &&
+              sh.howLabel.isNotEmpty) sb.write('｜内容：${sh.howLabel}');
           sb.writeln();
           if (sh.abstraction.isNotEmpty)
             sb.writeln('功能抽象(Abstract)：${sh.abstraction}');
