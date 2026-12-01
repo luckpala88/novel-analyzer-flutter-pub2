@@ -109,6 +109,7 @@ class Scene {
   int globalIndex; // v431：全局场景流序号（全书唯一，弧线分组引用；-1=弧线内局部场景）
   String changes; // v473：本场景关键变化/得失（供弧线概述与closure提炼）
   String choreo; // v878：交手回合（v1218原"编排"）——分镜级=入口出口/推进关系/详略取舍；v1205内容=逐回合交手记录（世界初设/期望/言行/手段/意外反应/升级）
+  String thinking; // v1681：作者思路复盘（学写作视角：围绕场景主题逐分镜——扣题/庸手会怎样/作者这么写三段式）
 
   bool continuation; // v437：跨窗口续写标记——与全局流最后场景合并，不持久化
 
@@ -125,6 +126,7 @@ class Scene {
     this.continuation = false,
     this.changes = '',
     this.choreo = '',
+    this.thinking = '',
   });
 
   factory Scene.fromJson(Map<String, dynamic> json) {
@@ -148,6 +150,7 @@ class Scene {
       continuation: json['continuation'] == true,
       changes: json['changes'] ?? '',
       choreo: json['choreo'] ?? '',
+      thinking: json['thinking'] ?? '',
     );
   }
 
@@ -163,6 +166,7 @@ class Scene {
     'end_text': endText,
     if (globalIndex >= 0) 'global_index': globalIndex,
     'changes': changes,
+    if (thinking.isNotEmpty) 'thinking': thinking,
   };
 }
 

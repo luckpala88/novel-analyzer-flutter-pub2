@@ -31,6 +31,93 @@ import '../widgets/slice_viewer_sheet.dart';
 /// 3个防连环伪闭合。返回实际生效的保留场景数（判定调用失败=按闭合不回退）
 /// v819：单场景概述重生成——完整切片重喂AI，重出summary+changes（v812标准）。
 /// 边界/弧线/分组全不动；给"边界切得对但概述漏关键信息"的轻量修复路径。
+/// v1681：场景作者思路复盘（学写作视角）——围绕场景主题逐分镜三段式
+/// （扣题/庸手会怎样/作者这么写），主题是纲分镜是目，巧妙靠对照庸手显形
+Future<void> analyzeSceneThinking({
+  required AppState state,
+  required int index, // 0-based
+  required void Function(String msg) log,
+}) async {
+  if (index < 0 || index >= state.globalScenes.length) {
+    log('⛔ 场景序号越界');
+    return;
+  }
+  if (state.sceneStreamBusy || state.groupingBusy) {
+    log('⛔ 有任务进行中（扫描/分组）——稍后再试');
+    return;
+  }
+  final sc = state.globalScenes[index];
+  final body = sc.text.trim().isNotEmpty ? sc.text.trim() : sc.summary;
+  if (body.trim().isEmpty) {
+    log('⛔ 场景${index + 1}无切片正文——无法思路复盘');
+    return;
+  }
+  // v1674同款：主题行提取（summary首行【场景主题】）
+  final themeMatch = RegExp('【场景主题】([^\\n]*)').firstMatch(sc.summary);
+  final theme = (themeMatch?.group(1) ?? '').trim();
+
+  final sys = '你是网文写作思路分析师。给定场景主题（命题作文式题目）与场景正文，'
+      '复盘作者围绕这个题目逐分镜的写作思路——读者视角是"学写作"：'
+      '这个题目作者是怎么想出来这么写的、比平庸写法好在哪。'
+      '核心方法：巧妙必须对照才可见——每个分镜都对照"庸手会怎么写"，差异处即巧妙处。不找公式，只看巧妙。\n'
+      '只输出纯JSON：{"thinking": "复盘全文"}\n'
+      'thinking文本格式（固定分段字样，逐分镜一段，禁压缩禁变形）：\n'
+      '【分镜1·小标题】\n'
+      '【扣题】这一镜在题目工程里干的活（以工序动词开头：立标尺/翻定性/埋钩子/递进/反衬/收束…，一句）\n'
+      '【庸手会怎样】平庸写法会怎么写这一镜（必须具体到写法，一句）\n'
+      '【作者这么写】实际怎么写、巧在哪（1-2句，可引原文短语为证）\n'
+      '（如此逐分镜到最后一镜，【分镜N·小标题】编号连续）\n'
+      '要求：\n'
+      '- 分镜切分：给了【分镜切片】的按切片逐镜复盘（一镜一段，边界照用不重切）；'
+      '没给的按动作单元粗切3-8镜（一镜一个写作实例）\n'
+      '- 小标题10字内概括这一镜写什么（如"母亲短信开场"），禁含原著专名\n'
+      '- 【扣题】必须指向场景主题这一道工序；与主题无关的分镜不硬凑\n'
+      '- 【庸手会怎样】禁止空评（"写得很平庸""缺乏新意"），必须写出具体写法（如"写面试官刁难，主角悲愤"）\n'
+      '- 【作者这么写】必须落到具体手法+为什么更妙；"巧妙""高超""精彩"这类评价词不算分析，禁止当结论\n'
+      '- 荒诞/巧妙由角色的认真呈现，不由作者宣布——引用原文短语作证优先';
+  final sb = StringBuffer('【场景名】${sc.name}\n');
+  sb.writeln(theme.isEmpty ? '（无主题行，从正文自行提炼题目后围绕它复盘）' : '【场景主题】$theme');
+  sb.writeln('【场景正文】\n$body');
+  final withText = sc.shots.where((sh) => sh.text.trim().isNotEmpty).toList();
+  if (withText.length >= 2) {
+    sb.writeln('\n【分镜切片】（按此边界逐镜复盘，共${withText.length}镜）');
+    for (var i = 0; i < withText.length; i++) {
+      sb.writeln('──分镜${i + 1}──\n${withText[i].text.trim()}');
+    }
+  }
+  state.api.clearAbort();
+  final config = state.getApiConfig('scene');
+  final result = await state.api.callApi(
+    task: '场景思路复盘',
+    systemPrompt: sys,
+    userPrompt: sb.toString(),
+    apiConfig: config,
+  );
+  if (!result.isSuccess) {
+    log('⛔ 场景${index + 1}思路复盘失败：${result.error}');
+    return;
+  }
+  final json = JsonRepair.parseResponse(result.content);
+  final thinking = json?['thinking']?.toString().trim() ?? '';
+  if (thinking.isEmpty) {
+    log('⚠️ 场景${index + 1}思路复盘解析为空——未写入');
+    return;
+  }
+  sc.thinking = TextCleaner.sanitizeSensitive(thinking);
+  // v915同款：双容器同步——arcAnalyses.scenes是独立实例，按globalIndex同步
+  state.arcAnalyses.forEach((_, an) {
+    for (final asc in an.scenes) {
+      if (asc.globalIndex == sc.globalIndex) {
+        asc.thinking = sc.thinking;
+      }
+    }
+  });
+  state.saveGlobalScenes();
+  state.saveArcAnalyses();
+  state.refresh();
+  log('✓ 场景${index + 1}思路复盘已生成（${thinking.length}字，${theme.isEmpty ? "无主题行-自行提炼" : "围绕主题"}）');
+}
+
 Future<void> regenSceneSummary({
   required AppState state,
   required int index, // 0-based
