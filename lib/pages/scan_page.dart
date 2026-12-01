@@ -403,7 +403,7 @@ class _ScanPageState extends State<ScanPage>
                   PopupMenuButton<String>(
                     // v1553：收紧默认padding
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    enabled: !state.sceneStreamBusy && state.globalScenes.isNotEmpty,
+                    enabled: !state.sceneStreamBusy && !state.groupingBusy && state.globalScenes.isNotEmpty, // v1679：扫描/分组任一进行中都禁
                     tooltip: '批量操作',
                     position: PopupMenuPosition.under,
                     onSelected: (v) {
@@ -520,7 +520,7 @@ class _ScanPageState extends State<ScanPage>
                 ],
               ),
             ),
-            if (_isScanning || state.sceneStreamBusy)
+            if (_isScanning || state.groupingBusy) // v1679：只响本页任务（分组），场景扫描不再点亮弧线页
               const Padding(
                 padding: EdgeInsets.symmetric(horizontal: 8),
                 child: LinearProgressIndicator(minHeight: 2),
@@ -955,7 +955,7 @@ const SizedBox(height: 8),
                                               ),
                                             ),
                                             onPressed: _isScanning ||
-                                                    state.sceneStreamBusy
+                                                    state.groupingBusy // v1679：只响本页任务
                                                 ? null
                                                 : () {
                                                   // v474：走分组通道——从本弧线

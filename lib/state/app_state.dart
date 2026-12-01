@@ -144,6 +144,9 @@ class AppState extends ChangeNotifier {
   // v461：全局场景/分组busy——单一事实源（此前各页State字段+闭包翻转，
   // 多重翻转/漏翻转导致终止后卡true进度条走、生成时无动画等连环状态错乱）
   bool sceneStreamBusy = false;
+  // v1679：弧线分组独立busy——v461此前分组与场景扫描共用sceneStreamBusy，
+  // 分组跑起来场景页进度条也跟着走，分不清哪个页在工作；各页进度条只响本页任务
+  bool groupingBusy = false;
   int groupBatchSize = 30; // v441：弧线分组步进（每批场景数）
   int scanStepSize = 4; // v346：默认步进4（v345实测步进2太慢；B首句语义下步进与切点精度解耦）
   // v345：字数步进移除——大章书自动退化单章无意义，章数模式足够（用户裁决）
@@ -1759,6 +1762,13 @@ class AppState extends ChangeNotifier {
   void setSceneStreamBusy(bool v) {
     if (sceneStreamBusy == v) return;
     sceneStreamBusy = v;
+    notifyListeners();
+  }
+
+  /// v1679：弧线分组独立busy入口（只驱动弧线页进度条/按钮态）
+  void setGroupingBusy(bool v) {
+    if (groupingBusy == v) return;
+    groupingBusy = v;
     notifyListeners();
   }
 

@@ -655,7 +655,7 @@ Future<void> groupArcsFromScenes({
       log('⛔ 无全局场景——先执行"扫描场景"');
       return;
     }
-    state.setSceneStreamBusy(true);
+    state.setGroupingBusy(true);
     state.api.clearAbort(); // v432：同上，abort残留清除
     state.userAborted = false;
     // v824：'终章/大结局/尾声/后记/番外'被章号解析沉底为100000（chinese_number v281）——
@@ -962,7 +962,7 @@ Future<void> groupArcsFromScenes({
           final to2 = st2.clamp(from2, gs.length - 1);
           if (from2 > prevTo) {
             log('⛔ AI归组跳过场景${prevTo + 1}-${from2}（弧线「${m['title']}」从场景${from2 + 1}开始）——中断退出，请用"重来"重新分组');
-            state.setSceneStreamBusy(false);
+            state.setGroupingBusy(false);
             return;
           }
           final seg = gs.sublist(from2, to2 + 1);
@@ -1041,7 +1041,7 @@ Future<void> groupArcsFromScenes({
         // v491批尾检查：AI最后一条弧线没覆盖到批尾→中断告警（不静默兜底）
         if (prevTo < to) {
           log('⛔ AI归组未覆盖批尾场景${prevTo + 1}-$to——中断退出，请用"重来"重新分组');
-          state.setSceneStreamBusy(false);
+          state.setGroupingBusy(false);
           return;
         }
         // v1678：分组结果先行落盘——零件三任务+对账约8分钟窗口内杀进程/挂死
@@ -1220,7 +1220,7 @@ Future<void> groupArcsFromScenes({
       log('异常：$err');
       if (err is Error) log('   堆栈：${err.stackTrace}');
     } finally {
-      state.setSceneStreamBusy(false);
+      state.setGroupingBusy(false);
     }
   }
 

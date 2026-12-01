@@ -376,7 +376,7 @@ class _ScenePageState extends State<ScenePage>
                             ? 'continue_scan'
                             : 'scan_now',
                         height: 40,
-                        enabled: !state.sceneStreamBusy && state.chapters.isNotEmpty,
+                        enabled: !state.sceneStreamBusy && !state.groupingBusy && state.chapters.isNotEmpty, // v1679：分组进行中也禁（防并发冲突），进度条仍只响扫描
                         child: Text(
                           // v651：标签与实际续扫起点一致——字符级锚点有效时
                           // 续扫自锚点章半章起（不+1），此前固定scannedUpTo+1
@@ -745,7 +745,7 @@ class _ScenePageState extends State<ScenePage>
 
   /// v819：单场景概述重生成（切片重喂，边界/弧线/分组全不动）
   Future<void> _regenSceneSummary(AppState state, int index) async {
-    if (state.sceneStreamBusy) return;
+    if (state.sceneStreamBusy || state.groupingBusy) return; // v1679：分组中也禁（防分组读场景时概述被改）
     _addLog('↻ 场景${index + 1}概述重生成中…');
     await regenSceneSummary(state: state, index: index, log: _addLog);
     if (mounted) setState(() {});
