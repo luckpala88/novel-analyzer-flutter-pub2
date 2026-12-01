@@ -535,10 +535,11 @@ class ApiService {
         '${body['tools'] != null ? '｜联网' : ''}',
       );
       _log('发送请求...');
-      // v1299b：首字看门狗统一180秒（用户裁决17:23——分镜拆解90秒被掐
-      // 实证1.5分钟白烧，全景提取类此前已放宽；思考期长是常态，90秒判死
-      // 弊大于利，全部放宽到180秒）
-      final firstByteTimeout = 180;
+      // v1299b：首字看门狗统一秒数；v1684：180→600秒（用户裁决23:52——
+      // gcli聊天3.0/3.1分钟成功案例与180秒挂死交替，思考期被掐；600秒给足）
+      // v1684：180→600秒（用户裁决23:52——gcli聊天实测3.0-3.1分钟成功案例
+      // 与180秒挂起失败交替出现，思考期长任务被误杀；600秒给足思考期）
+      final firstByteTimeout = 600;
       const cfRetryCodes = [520, 522, 524, 525, 527];
       // v427：取消CF系自动重试（用户裁决：API拥堵不重试，失败即告警暂停）
       const maxRetries = 0;
@@ -607,7 +608,7 @@ class ApiService {
       if (_noFirstByteFired) {
         return ApiResult(
           content: '',
-          error: '180秒无首字（中转SSE挂起）',
+          error: '600秒无首字（中转SSE挂起）', // v1684：600秒对齐流式首字看门狗（此处无局部变量）
           statusCode: 599,
           elapsed: stopwatch.elapsed,
         );
@@ -691,7 +692,7 @@ class ApiService {
     bool isClaude,
     void Function(String chunk)? onChunk,
     Stopwatch stopwatch, {
-    int firstByteTimeoutSec = 180, // v1299b：统一180秒（用户裁决——重任务思考期长，90秒判死弊大于利）
+    int firstByteTimeoutSec = 600, // v1684：180→600秒（用户裁决23:52）；v1299b：统一秒数（重任务思考期长判死太快弊大于利）
   }) async {
     _log('SSE流式请求...');
     final request = http.Request('POST', Uri.parse(url));
