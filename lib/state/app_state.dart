@@ -144,6 +144,9 @@ class AppState extends ChangeNotifier {
   // v461：全局场景/分组busy——单一事实源（此前各页State字段+闭包翻转，
   // 多重翻转/漏翻转导致终止后卡true进度条走、生成时无动画等连环状态错乱）
   bool sceneStreamBusy = false;
+  /// v1679b：在跑AI任务计数（callApi进出自动++/--）——终端全局走条信号，
+  /// 任何页面生成时终端走条（切到哪页都知道有任务在走）。走Notifier不notify
+  final ValueNotifier<int> aiInflight = ValueNotifier(0);
   // v1679：弧线分组独立busy——v461此前分组与场景扫描共用sceneStreamBusy，
   // 分组跑起来场景页进度条也跟着走，分不清哪个页在工作；各页进度条只响本页任务
   bool groupingBusy = false;

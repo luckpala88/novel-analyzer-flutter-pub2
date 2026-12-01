@@ -1,4 +1,5 @@
 import 'dart:async';
+import '../state/app_state.dart'; // v1679b：aiInflight计数
 import 'dart:convert';
 import 'dart:io' as dart_io;
 
@@ -251,7 +252,35 @@ class ApiService {
 
   /// 便捷方法：用ApiConfig调用
   /// v824：task传入任务名后统一输出任务级反馈（▶开始含参数/✅完成含耗时字数/⛔失败含原因）
+  /// v1679b：callApi包装——在跑任务计数（终端全局走条信号），进++出--
   Future<ApiResult> callApi({
+    required String systemPrompt,
+    required String userPrompt,
+    required ApiConfig apiConfig,
+    void Function(String chunk)? onChunk,
+    String task = '',
+    List<({String mime, String base64})> images = const [], // v838：vision图片
+    double? tempOverride, // v1136：任务级温度覆盖（独立温度开关用）
+    List<Map<String, String>> history = const [], // v1336：多消息伪装——正文埋消息流中段（酒馆实证：审查焦点在尾部user）
+  }) async {
+    AppState.instance.aiInflight.value++;
+    try {
+      return await _callApi(
+        systemPrompt: systemPrompt,
+        userPrompt: userPrompt,
+        apiConfig: apiConfig,
+        onChunk: onChunk,
+        task: task,
+        images: images,
+        tempOverride: tempOverride,
+        history: history,
+      );
+    } finally {
+      AppState.instance.aiInflight.value--;
+    }
+  }
+
+  Future<ApiResult> _callApi({
     required String systemPrompt,
     required String userPrompt,
     required ApiConfig apiConfig,

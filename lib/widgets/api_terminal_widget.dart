@@ -40,6 +40,7 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
       ..logRevision.addListener(_refresh)
       ..apiTimerRunning.addListener(_refresh)
       ..apiTimerSeconds.addListener(_refresh)
+      ..aiInflight.addListener(_refresh) // v1679b：任务在跑走条
       ..addListener(_refresh); // 生成状态generationMessage等仍走全局notify
   }
 
@@ -48,6 +49,7 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
     _state?.logRevision.removeListener(_refresh);
     _state?.apiTimerRunning.removeListener(_refresh);
     _state?.apiTimerSeconds.removeListener(_refresh);
+    _state?.aiInflight.removeListener(_refresh);
     _state?.removeListener(_refresh);
     _scrollController.dispose();
     super.dispose();
@@ -221,10 +223,13 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
           ),
         ],
       ),
-      constraints: BoxConstraints(maxHeight: _expanded ? 160 : 28),
+      constraints: BoxConstraints(maxHeight: _expanded ? 162 : 30), // v1679b：+2给在跑走条
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // v1679b：任务在跑全局走条——终端全页共享，切到哪页都知道有任务在走
+          if (state.aiInflight.value > 0)
+            const LinearProgressIndicator(minHeight: 2),
           // 标题栏（始终显示）
           GestureDetector(
             onTap: () => setState(() => _expanded = !_expanded),
