@@ -3439,6 +3439,33 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    // v1689：打包资产自证日志——每本书聊天会话数+作家档案条数，上传时终端
+    // 可见（云端刚传的却恢复缺资产时，先看这里：0=没进包，问题在上传端）
+    for (final entry in (pkg['books'] as Map<String, dynamic>).entries) {
+      final bd = entry.value as Map<String, dynamic>;
+      final chatRaw = bd['chat_sessions.json'];
+      var chatCount = '无文件';
+      if (chatRaw != null) {
+        try {
+          chatCount = '${(jsonDecode(chatRaw.toString()) as List).length}会话';
+        } catch (_) {
+          chatCount = '解析失败';
+        }
+      }
+      apiLog('📦 打包「${entry.key}」：聊天$chatCount');
+    }
+    final stylesRaw =
+        (pkg['global'] as Map<String, dynamic>)['styles.json'];
+    var styleCount = '无文件';
+    if (stylesRaw != null) {
+      try {
+        styleCount = '${(jsonDecode(stylesRaw.toString()) as List).length}个作家';
+      } catch (_) {
+        styleCount = '解析失败';
+      }
+    }
+    apiLog('📦 打包作家档案：$styleCount');
+
     return jsonEncode(pkg);
   }
 

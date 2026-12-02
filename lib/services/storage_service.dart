@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'dart:convert';
 
+import 'package:meta/meta.dart';
+
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:path_provider/path_provider.dart';
 import 'package:flutter/services.dart';
@@ -294,6 +296,15 @@ class StorageService {
   }
 
   // ===== 基础文件操作 =====
+
+  /// v1688沙盒测试口：直插baseDir+当前书（绕过Android权限/插件初始化链，
+  /// packageSyncData打包链实证用——chat_sessions/styles根目录文件进不进包）
+  @visibleForTesting
+  void forTest(Directory dir, {String book = ''}) {
+    _baseDir = dir;
+    _storageMode = 'test';
+    _currentBook = book;
+  }
 
   String get basePath => _baseDir?.path ?? '';
   String get currentBook => _currentBook;
