@@ -1418,7 +1418,8 @@ class _AnalysisPageState extends State<AnalysisPage>
           ),
           // v1683：三段式思路复盘（用户定稿完全替换九维）——field+theme+
           // 扣题/庸手会怎样/作者这么写；旧how存量兜底一行
-          dimLine('🧩', '字段', shot.fieldLabel, const Color(0xFF1E40AF)),
+          // v1686：字段→角度（用户裁决11:12——「字段」难理解；表现手法会撞craft）
+          dimLine('🧭', '角度', shot.fieldLabel, const Color(0xFF1E40AF)),
           // v1670：分镜主题（命题作文式题目）——独立字段紧跟字段行
           if (shot.theme.isNotEmpty)
             dimLine('🏷', '主题', shot.theme, const Color(0xFF15803D)),
@@ -2342,7 +2343,7 @@ class _AnalysisPageState extends State<AnalysisPage>
           state.markArcAnalyzed(arcNum);
           _addLog('✓ 解析成功：${scene.shots.length}个分镜');
           if (scene.shots.isNotEmpty) {
-            _addLog('分镜字段：${scene.shots.first.toJson().keys.join(', ')}');
+            _addLog('分镜角度键：${scene.shots.first.toJson().keys.join(', ')}');
           }
           state.refresh();
           // v1007：交手回合策略自动分析——v1272用户裁决废除（韩编主导后六项账目冗余）
