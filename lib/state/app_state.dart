@@ -2954,6 +2954,14 @@ class AppState extends ChangeNotifier {
       }
       if (globalFiles.isNotEmpty) data['_global_files'] = globalFiles;
     }
+    // v1688：根目录作家档案（styles.json/writer_style.selected）补进_global_files
+    // ——存根目录不带bookPath，books/书名/清单读不到（v952空挂同云同步）
+    for (final fn in ['styles.json', 'writer_style.selected']) {
+      final v = storage.readFile(fn);
+      if (v != null && v.isNotEmpty) {
+        (data['_global_files'] ??= <String, dynamic>{})[fn] = v;
+      }
+    }
 
     if (backupAll) {
       // 全局设置（旧格式兼容：白名单key平铺在顶层）
@@ -3420,6 +3428,16 @@ class AppState extends ChangeNotifier {
         (pkg['global'] as Map<String, dynamic>)[fname] = v;
       }
     }
+    // v1688：根目录作家档案补打包——styles.json/writer_style.selected存根目录
+    // （不带bookPath跨书复用），bookDataFiles挂books/书名/路径读不到=云同步
+    // 自v952起空挂（用户12-03 01:08实测恢复无作家档案）。global段保留原键名，
+    // 旧包无此两键不受影响
+    for (final fn in ['styles.json', 'writer_style.selected']) {
+      final v = storage.readFile(fn);
+      if (v != null && v.isNotEmpty) {
+        (pkg['global'] as Map<String, dynamic>)[fn] = v;
+      }
+    }
 
     return jsonEncode(pkg);
   }
@@ -3477,9 +3495,17 @@ class AppState extends ChangeNotifier {
 
       // 写入全局文件
       final globalFiles = pkg['global'] as Map<String, dynamic>? ?? {};
+      // v1688：根目录作家档案（styles.json/writer_style.selected）写回根目录
+      // 而非global/子目录——与loadStyleProfiles/setWriterStyle读写路径一致
+      final rootFiles = ['styles.json', 'writer_style.selected'];
       globalFiles.forEach((fname, content) {
-        storage.writeFile('global/$fname', content.toString());
+        final dest = rootFiles.contains(fname) ? fname : 'global/$fname';
+        storage.writeFile(dest, content.toString());
       });
+      // 恢复后重读作家档案（内存刷新——恢复前已loadStyleProfiles读过旧盘）
+      loadStyleProfiles();
+      selectedWriterStyle =
+          storage.readFile('writer_style.selected') ?? '';
       // 云同步恢复后同步双写API配置到SharedPreferences（防丢）
       for (final section in [
         'main',
@@ -3535,9 +3561,15 @@ class AppState extends ChangeNotifier {
       // 恢复全局文件（v59+格式：global/目录全部文件，含各分页API配置/预设等）
       if (data.containsKey('_global_files')) {
         final globalFiles = data['_global_files'] as Map<String, dynamic>;
+        // v1688：根目录作家档案写回根目录（与云同步unpack同款特判）
+        final rootFiles = ['styles.json', 'writer_style.selected'];
         globalFiles.forEach((fname, content) {
-          storage.writeFile('global/$fname', content.toString());
+          final dest = rootFiles.contains(fname) ? fname : 'global/$fname';
+          storage.writeFile(dest, content.toString());
         });
+        loadStyleProfiles();
+        selectedWriterStyle =
+            storage.readFile('writer_style.selected') ?? '';
         // 恢复后同步双写到SharedPreferences（API配置防丢）
         for (final section in [
           'main',
