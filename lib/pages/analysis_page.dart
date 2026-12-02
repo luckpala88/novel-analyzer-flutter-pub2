@@ -1417,15 +1417,15 @@ class _AnalysisPageState extends State<AnalysisPage>
             ],
           ),
           // v1683：三段式思路复盘（用户定稿完全替换九维）——field+theme+
-          // 扣题/庸手会怎样/作者这么写；旧how存量兜底一行
+          // 扣题/庸笔/妙笔；旧how存量兜底一行
           // v1686：字段→角度（用户裁决11:12——「字段」难理解；表现手法会撞craft）
           dimLine('🧭', '角度', shot.fieldLabel, const Color(0xFF1E40AF)),
           // v1670：分镜主题（命题作文式题目）——独立字段紧跟字段行
           if (shot.theme.isNotEmpty)
             dimLine('🏷', '主题', shot.theme, const Color(0xFF15803D)),
           dimLine('🎯', '扣题', shot.point, const Color(0xFF0E7490)),
-          dimLine('🪶', '庸手会怎样', shot.plain, const Color(0xFF6B7280)),
-          dimLine('✍', '作者这么写', shot.craft, const Color(0xFFB45309)),
+          dimLine('🪶', '庸笔', shot.plain, const Color(0xFF6B7280)),
+          dimLine('✍', '妙笔', shot.craft, const Color(0xFFB45309)),
           // v1683：旧存量how兜底（新拆数据point/plain/craft三段式）
           if (shot.point.isEmpty &&
               shot.plain.isEmpty &&
@@ -1559,10 +1559,10 @@ class _AnalysisPageState extends State<AnalysisPage>
           // 行在新定义下全是垃圾行；旧维度有值的存量条目兼容显示）
           sb.write('分镜${i + 1}：${sh.fieldLabel}');
           if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
-          // v1683三段式（用户定稿替换旧维度）——扣题/庸手/作者这么写
+          // v1683三段式（用户定稿替换旧维度）——扣题/庸笔/妙笔
           if (sh.point.isNotEmpty) sb.write('｜扣题：${sh.point}');
-          if (sh.plain.isNotEmpty) sb.write('｜庸手：${sh.plain}');
-          if (sh.craft.isNotEmpty) sb.write('｜这么写：${sh.craft}');
+          if (sh.plain.isNotEmpty) sb.write('｜庸笔：${sh.plain}');
+          if (sh.craft.isNotEmpty) sb.write('｜妙笔：${sh.craft}');
           if (sh.point.isEmpty &&
               sh.plain.isEmpty &&
               sh.craft.isEmpty &&
@@ -1804,10 +1804,10 @@ class _AnalysisPageState extends State<AnalysisPage>
           // v1307：字段分镜一行制（同直写条目）
           sb.write('分镜${i + 1}：${sh.fieldLabel}');
           if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
-          // v1683三段式（同直写条目）——扣题/庸手/作者这么写
+          // v1683三段式（同直写条目）——扣题/庸笔/妙笔
           if (sh.point.isNotEmpty) sb.write('｜扣题：${sh.point}');
-          if (sh.plain.isNotEmpty) sb.write('｜庸手：${sh.plain}');
-          if (sh.craft.isNotEmpty) sb.write('｜这么写：${sh.craft}');
+          if (sh.plain.isNotEmpty) sb.write('｜庸笔：${sh.plain}');
+          if (sh.craft.isNotEmpty) sb.write('｜妙笔：${sh.craft}');
           if (sh.point.isEmpty &&
               sh.plain.isEmpty &&
               sh.craft.isEmpty &&
