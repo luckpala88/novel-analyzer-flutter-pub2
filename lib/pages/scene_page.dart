@@ -565,17 +565,16 @@ class _ScenePageState extends State<ScenePage>
     for (var i = 0; i < scene.shots.length; i++) {
       final sh = scene.shots[i];
       buf.writeln('━━━ 分镜${i + 1} ━━━');
-      final tags = <String>[
-        if (sh.shotType.isNotEmpty) sh.shotType,
-        if (sh.pov.isNotEmpty) '视角:${sh.pov}',
-        if (sh.info.isNotEmpty) sh.info,
-        if (sh.intent.isNotEmpty) sh.intent,
-        if (sh.transition.isNotEmpty) sh.transition,
-        if (sh.length.isNotEmpty) sh.length,
-      ].join(' · ');
-      if (tags.isNotEmpty) buf.writeln('[$tags]');
-      if (sh.focus.isNotEmpty) buf.writeln('聚焦：${sh.focus}');
-      if (sh.content.isNotEmpty) buf.writeln(sh.content);
+      // v1690：三段式摘要一行（对齐分镜页v1683——主题｜扣题｜妙笔），
+      // 替换v1307废除的旧维度标签（镜头类型/视角/投放/意图/转场/篇幅——
+      // 新数据全空，拼了也是空行）
+      final dims = <String>[
+        if (sh.field.isNotEmpty) sh.field,
+        if (sh.theme.isNotEmpty) '主题：${sh.theme}',
+        if (sh.point.isNotEmpty) '扣题：${sh.point}',
+        if (sh.craft.isNotEmpty) '妙笔：${sh.craft}',
+      ].join('｜');
+      if (dims.isNotEmpty) buf.writeln(dims);
       if (sh.text.isNotEmpty) buf.writeln('【切片】${sh.text}');
       if (sh.endText.isNotEmpty) buf.writeln('（界句：${sh.endText}）');
       buf.writeln();
