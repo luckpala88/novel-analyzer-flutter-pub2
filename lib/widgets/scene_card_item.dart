@@ -175,23 +175,24 @@ class _SceneCardItemState extends State<SceneCardItem> {
                 ),
                 const SizedBox(width: 2),
               ],
-              // v1691：分镜徽章绿色态删除（弹层只是分镜内容拷贝，看分镜去分镜页）
-              // v1692：未拆状态徽章保留（用户裁决15:36——只是状态提示，不可点）
-              if (!hasShots)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: Colors.grey.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: const Text(
-                    '未拆',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: Colors.grey,
-                    ),
+              // v1691：分镜徽章点击入口删除（弹层只是分镜内容拷贝，看分镜去分镜页）
+              // v1692：纯状态徽章（用户裁决15:36——未拆=灰「未拆」，已拆=绿「N分镜」，均不可点）
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: hasShots
+                      ? Colors.green.withOpacity(0.12)
+                      : Colors.grey.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  hasShots ? '${scene.shots.length}分镜' : '未拆',
+                  style: TextStyle(
+                    fontSize: 10,
+                    color: hasShots ? Colors.green.shade700 : Colors.grey,
                   ),
                 ),
+              ),
             ],
           ),
           // 行2：概述（v1673默认折叠——点场景名行展开；v1028 contentKey精确回位）
