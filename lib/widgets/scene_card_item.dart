@@ -15,7 +15,6 @@ class SceneCardItem extends StatefulWidget {
   final VoidCallback? onCutResume; // v462：从此场景剪断重扫
   final VoidCallback? onRegenSummary; // v819：单场景概述重生成（切片重喂，边界/弧线不动）
   final VoidCallback? onAnalyzeChoreo; // v901：场景内分镜交手回合分析（拆分镜后可用，v1218原"编排"）
-  final VoidCallback? onShots; // v981：点分镜徽章查看该场景全部分镜完整内容
   final Widget? trailing; // 行1右侧自定义区（默认分镜状态徽章）
   // v1249：scenePurpose参数废除（逐场景目的删，因果链概述承担）——字段保留兼容既有调用签名
   final String scenePurpose;
@@ -28,7 +27,6 @@ class SceneCardItem extends StatefulWidget {
     this.onCutResume,
     this.onRegenSummary,
     this.onAnalyzeChoreo,
-    this.onShots,
     this.trailing,
     this.scenePurpose = '',
   });
@@ -74,7 +72,6 @@ class _SceneCardItemState extends State<SceneCardItem> {
     final onCutResume = widget.onCutResume;
     final onRegenSummary = widget.onRegenSummary;
     final onAnalyzeChoreo = widget.onAnalyzeChoreo;
-    final onShots = widget.onShots;
     final trailing = widget.trailing;
     final hasShots = scene.shots.isNotEmpty;
     // v1028同款：展开期间逐帧实测内容高度（收起时按此精确回退滚动位置）
@@ -178,26 +175,7 @@ class _SceneCardItemState extends State<SceneCardItem> {
                 ),
                 const SizedBox(width: 2),
               ],
-              // 分镜状态徽章（v981：已拆→可点开看全部分镜完整内容）
-              GestureDetector(
-                onTap: hasShots ? onShots : null,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                  decoration: BoxDecoration(
-                    color: hasShots
-                        ? Colors.green.withOpacity(0.12)
-                        : Colors.grey.withOpacity(0.15),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    hasShots ? '✓ ${scene.shots.length}分镜 ›' : '未拆',
-                    style: TextStyle(
-                      fontSize: 10,
-                      color: hasShots ? Colors.green.shade700 : Colors.grey,
-                    ),
-                  ),
-                ),
-              ),
+              // v1691：分镜徽章删除（用户裁决15:33——弹层只是分镜内容拷贝，看分镜去分镜页）
             ],
           ),
           // 行2：概述（v1673默认折叠——点场景名行展开；v1028 contentKey精确回位）

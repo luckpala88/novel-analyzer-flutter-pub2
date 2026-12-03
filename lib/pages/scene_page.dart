@@ -528,8 +528,6 @@ class _ScenePageState extends State<ScenePage>
                                 // v1677：重概述废除（用户裁决）——按钮已封存，回滚=解注释
                                 // onRegenSummary: () =>
                                 //     _regenSceneSummary(state, i),
-                                onShots: () => _showSceneShots(
-                                    context, state.globalScenes[i], i + 1),
                                 // v1272：交手回合分析废除——回调置空封存（回滚=解注释）
                                 // onAnalyzeChoreo: () => analyzeSceneChoreo(
                                 //   state: state,
@@ -560,32 +558,6 @@ class _ScenePageState extends State<ScenePage>
   }
 
   /// v981：点场景卡分镜徽章→弹层看该场景全部分镜完整内容（不依赖世界书）
-  void _showSceneShots(BuildContext context, dynamic scene, int idx) {
-    final buf = StringBuffer();
-    for (var i = 0; i < scene.shots.length; i++) {
-      final sh = scene.shots[i];
-      buf.writeln('━━━ 分镜${i + 1} ━━━');
-      // v1690：三段式摘要一行（对齐分镜页v1683——主题｜扣题｜妙笔），
-      // 替换v1307废除的旧维度标签（镜头类型/视角/投放/意图/转场/篇幅——
-      // 新数据全空，拼了也是空行）
-      final dims = <String>[
-        if (sh.field.isNotEmpty) sh.field,
-        if (sh.theme.isNotEmpty) '主题：${sh.theme}',
-        if (sh.point.isNotEmpty) '扣题：${sh.point}',
-        if (sh.craft.isNotEmpty) '妙笔：${sh.craft}',
-      ].join('｜');
-      if (dims.isNotEmpty) buf.writeln(dims);
-      if (sh.text.isNotEmpty) buf.writeln('【切片】${sh.text}');
-      if (sh.endText.isNotEmpty) buf.writeln('（界句：${sh.endText}）');
-      buf.writeln();
-    }
-    showSliceViewerSheet(
-      context,
-      title: '场景$idx：${scene.name} · ${scene.shots.length}分镜',
-      text: buf.toString(),
-    );
-  }
-
   /// v439：重新扫描场景确认——清空场景流从第1章重来
   void _confirmRescanScenes(AppState state) {
     // v448：空场景流不再静默return（第一次重扫失败/中断后globalScenes已空，
