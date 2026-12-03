@@ -1900,6 +1900,13 @@ class AppState extends ChangeNotifier {
       globalScenes = (data['scenes'] as List? ?? [])
           .map((e) => Scene.fromJson(e as Map<String, dynamic>))
           .toList();
+      // v1694：存量场景summary九字段→六字段迁移（用户定稿：目标动机=期望+
+      // 动机合并、情节思路=吸收开场+压力阶梯、删推进驱动/内容概述）
+      final migrated = _migrateLegacySceneSummaries();
+      if (migrated > 0) {
+        saveGlobalScenes();
+        apiLog('↻ v1694：$migrated个场景概述已迁移为六字段（目标动机/情节思路）');
+      }
     } catch (e) {
       debugPrint('[Load] global_scenes.json解析失败：$e');
       globalScenes = [];
@@ -1908,6 +1915,63 @@ class AppState extends ChangeNotifier {
       sceneResumeOffset = 0;
       globalGroupedUpTo = 0;
     }
+  }
+
+  /// v1694：存量场景summary九字段→六字段迁移（幂等——已是新格式跳过）
+  /// 旧：【场景主题】【场景基调】【开场】【外在期望】【深层动机】【压力阶梯】
+  /// 【隐藏信息】【B故事补偿】【推进驱动】+【内容概述】
+  /// 新：【场景主题】【场景基调】【目标动机】【情节思路】【隐藏信息】【B故事补偿】
+  static String migrateSummaryText(String s) {
+    final legacyRe = RegExp('【(开场|外在期望|深层动机|压力阶梯|推进驱动|内容概述)】');
+    if (s.isEmpty || !legacyRe.hasMatch(s)) return s;
+    final lines =
+        s.split('\n').map((l) => l.trim()).where((l) => l.isNotEmpty);
+    final fields = <String, String>{};
+    String plain = '';
+    for (final l in lines) {
+      final m = RegExp('【([^】]+)】(.*)').firstMatch(l);
+      if (m != null) {
+        fields[m.group(1)!.trim()] = m.group(2)!.trim();
+      } else {
+        // 无字段头的行（旧概述等）顺次拼接为plain（情节思路退化兜底用）
+        plain = plain.isEmpty ? l : '$plain$l';
+      }
+    }
+    final exp = fields['外在期望'] ?? '';
+    final mot = fields['深层动机'] ?? '';
+    final goalMot = (exp.isEmpty || exp == '无') && (mot.isEmpty || mot == '无')
+        ? '无'
+        : [
+            if (exp.isNotEmpty && exp != '无') exp,
+            if (mot.isNotEmpty && mot != '无') mot,
+          ].join('；');
+    // 情节思路优先取旧压力阶梯（本就是带标签链）；退化用开场；再退化用概述
+    var plot = fields['压力阶梯'] ?? '';
+    if (plot.isEmpty || plot == '无') plot = fields['开场'] ?? '';
+    if (plot.isEmpty || plot == '无') plot = plain;
+    if (plot.isEmpty || plot == '无') plot = '无';
+    final out = <String>[
+      if (fields['场景主题']?.isNotEmpty == true) '【场景主题】${fields['场景主题']}',
+      if (fields['场景基调']?.isNotEmpty == true) '【场景基调】${fields['场景基调']}',
+      '【目标动机】$goalMot',
+      '【情节思路】$plot',
+      if (fields['隐藏信息']?.isNotEmpty == true) '【隐藏信息】${fields['隐藏信息']}',
+      if (fields['B故事补偿']?.isNotEmpty == true)
+        '【B故事补偿】${fields['B故事补偿']}',
+    ];
+    return out.join('\n');
+  }
+
+  int _migrateLegacySceneSummaries() {
+    var migrated = 0;
+    for (final sc in globalScenes) {
+      final migratedText = migrateSummaryText(sc.summary);
+      if (migratedText != sc.summary) {
+        sc.summary = migratedText;
+        migrated++;
+      }
+    }
+    return migrated;
   }
 
   /// 保存场景划分
