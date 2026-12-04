@@ -68,6 +68,25 @@ void main() {
     expect(sys, contains('对作者编排动作的命名'));
   });
 
+  test('意外定义拓宽+开场反默认贴异常（v1697）', () {
+    final sys = PromptBuilder.buildShotSystemPrompt(true, false);
+    // 意外=出乎主角或读者意料的事件（不限于阻力，意料之外的帮助/机遇也算）
+    expect(sys, contains('出乎主角或读者意料的事件'));
+    expect(sys, contains('不限于阻力'));
+    expect(sys, contains('意料之外的帮助'));
+    // 开场反默认贴异常警告
+    expect(sys, contains('开场不默认贴异常'));
+    // 意料之外的判例（帮助也是意外）
+    expect(sys, contains('反而替他解决了妖兽'));
+    // 两条拆镜指令同步
+    final instr = PromptBuilder.buildShotInstruction(_FakeScene());
+    final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
+    for (final p in [instr, user]) {
+      expect(p, contains('出乎主角或读者意料的事件=意外'));
+      expect(p, contains('开场不默认贴异常'));
+    }
+  });
+
   test('分镜指令/用户prompt带概念库指引（v1696）', () {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
