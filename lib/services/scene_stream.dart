@@ -6,6 +6,7 @@ import '../models/arc.dart';
 import '../models/scene.dart';
 import '../state/app_state.dart';
 import '../services/api_service.dart';
+import '../utils/scene_beats.dart'; // v1704：scene_beats归一化（序号锚定+名字容错）
 import '../utils/arc_text.dart';
 import '../utils/json_repair.dart';
 import '../utils/text_cleaner.dart';
@@ -1772,18 +1773,20 @@ Future<bool> extractArcParts({
     if (full[k] != null) merged[k] = full[k];
   }
   sanitizeParts(merged); // v1163：AI粘连带净化（💎不可逆变化切出归还）
-  // v1703：场景拍类回写——场景=弧线的大拍子（AI标的scene_beats写进
+  // v1703/v1704：场景拍类回写——场景=弧线的大拍子（AI标的scene_beats写进
   // Scene.arcBeatClass，弧线页拍子链与WB直写消费；双容器都写防实例分叉）
+  // v1704：匹配容错改序号锚定（index=主键，数字永不漂移；名字容错兜底：
+  // 剥"场景N："前缀/摘要尾巴/去空白）——v1703首版纯名字精确等值匹配，
+  // AI照抄清单行"场景1：名｜摘要"带前缀=0命中，拍子链整行不显示（用户实测01:12）
   {
-    final beats = <String, String>{};
-    if (merged['scene_beats'] is List) {
-      for (final e in (merged['scene_beats'] as List).whereType<Map>()) {
-        final n = (e['scene'] ?? '').toString().trim();
-        final b = (e['beat'] ?? '').toString().trim();
-        if (n.isNotEmpty && b.isNotEmpty) beats[n] = b;
+    final entries = normalizeSceneBeats(merged['scene_beats']);
+    if (entries.isNotEmpty) {
+      final byIdx = <int, String>{};
+      final byName = <String, String>{};
+      for (final e in entries) {
+        if (e.globalIndex != null) byIdx[e.globalIndex!] ??= e.beat;
+        if (e.name.isNotEmpty) byName[e.name] ??= e.beat;
       }
-    }
-    if (beats.isNotEmpty) {
       final sf = arc.sceneFrom;
       final st = arc.sceneTo;
       final targets = <Scene>[
@@ -1793,7 +1796,8 @@ Future<bool> extractArcParts({
       ];
       var hit = 0;
       for (final sc in targets) {
-        final b = beats[sc.name.trim()];
+        final b = byIdx[sc.globalIndex] ??
+            byName[sceneNameFromRaw(sc.name)];
         if (b != null && b != sc.arcBeatClass) {
           sc.arcBeatClass = b;
           hit++;
@@ -1804,10 +1808,12 @@ Future<bool> extractArcParts({
       if (hit > 0) {
         state.saveGlobalScenes();
         state.saveArcScenes();
-        log('✓ 弧线${arc.number}场景拍类已标注（$hit/${beats.length}拍）');
+        log('✓ 弧线${arc.number}场景拍类已标注（$hit场景，序号${byIdx.length}键+名字${byName.length}键）');
       } else {
-        log('⚠ 弧线${arc.number}场景拍类0命中（scene_beats场景名与场景清单不匹配）');
+        log('⚠ 弧线${arc.number}场景拍类0命中——scene值与场景清单对不上，弧线页拍子链缺位');
       }
+    } else if (merged['scene_beats'] != null) {
+      log('⚠ 弧线${arc.number}scene_beats解析为空（形态漂移），场景拍子链缺位');
     } else {
       log('⚠ 弧线${arc.number}：AI未输出scene_beats键，场景拍子链缺位');
     }
