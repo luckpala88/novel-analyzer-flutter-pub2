@@ -1,0 +1,69 @@
+// v1695沙盒锁定：场景扫描三字段化（主题+基调+情节概述），分析维度下沉分镜层
+// ——场景prompt禁再产出六字段；分镜prompt禁再"对照场景概述字段"。
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_analyzer/utils/prompt_builder.dart';
+
+void main() {
+  test('场景扫描prompt=v1695三字段（主题+基调+情节概述）', () {
+    final sys = PromptBuilder.buildGlobalSceneSystemPrompt();
+    // 三字段必须齐备
+    expect(sys, contains('【场景主题】'));
+    expect(sys, contains('【场景基调】'));
+    expect(sys, contains('【情节概述】'));
+    // 旧四字段必须清零（不再作为场景summary输出字段）
+    expect(sys.contains('【目标动机】'), isFalse);
+    expect(sys.contains('【情节思路】'), isFalse);
+    expect(sys.contains('【隐藏信息】'), isFalse);
+    expect(sys.contains('【B故事补偿】'), isFalse);
+    // 概述吸收目标动机/B故事叙事
+    expect(sys, contains('目标动机与B故事线'));
+    expect(sys, contains('不设独立字段'));
+    // 字数硬顶300
+    expect(sys, contains('summary全文≤300字'));
+    // 六字段字样不再出现
+    expect(sys.contains('六字段'), isFalse);
+  });
+
+  test('场景扫描user prompt同步三字段', () {
+    final user = PromptBuilder.buildGlobalSceneUserPrompt(
+        windowText: '原文', fromChapter: 1, toChapter: 2, prevTail: null);
+    expect(user, contains('【情节概述】'));
+    expect(user, contains('全文≤300字'));
+    expect(user.contains('【情节思路】'), isFalse);
+    expect(user.contains('【隐藏信息】'), isFalse);
+    expect(user.contains('【B故事补偿】'), isFalse);
+    expect(user.contains('【目标动机】'), isFalse);
+  });
+
+  test('分镜prompt=自含拆镜（不再对照场景概述字段）', () {
+    final sys = PromptBuilder.buildShotSystemPrompt(true, false);
+    // 拆镜依据自含化声明
+    expect(sys, contains('分析维度下沉分镜层'));
+    // 旧对照语清零
+    expect(sys.contains('场景概述（六字段'), isFalse);
+    expect(sys.contains('已给出本场景的字段结构'), isFalse);
+    expect(sys.contains('概述里标"无"的字段跳过'), isFalse);
+    // 节拍标签清单保留（分镜层职责）
+    expect(sys, contains('隐藏信息'));
+    expect(sys, contains('B故事补偿'));
+    expect(sys, contains('触底反弹'));
+    // 意外vs异常判定保留
+    expect(sys, contains('进程被外来因素中断'));
+  });
+
+  test('分镜指令/用户prompt不再引场景概述字段', () {
+    final instr = PromptBuilder.buildShotInstruction(_FakeScene());
+    final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
+    for (final p in [instr, user]) {
+      expect(p, contains('标签直接从正文自判'));
+      expect(p.contains('对照场景概述字段'), isFalse);
+      expect(p.contains('概述标"无"的字段跳过'), isFalse);
+      expect(p.contains('概述标\\"无\\"的字段跳过'), isFalse);
+    }
+  });
+}
+
+class _FakeScene {
+  String get name => '被打破的日常';
+  String get chapterRange => '第1-2章';
+}
