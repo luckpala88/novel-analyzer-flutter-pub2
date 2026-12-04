@@ -37,64 +37,42 @@ void main() {
 
   test('分镜prompt=自含拆镜（不再对照场景概述字段）', () {
     final sys = PromptBuilder.buildShotSystemPrompt(true, false);
-    // 拆镜依据自含化声明
-    expect(sys, contains('分析维度下沉分镜层'));
     // 旧对照语清零
     expect(sys.contains('场景概述（六字段'), isFalse);
     expect(sys.contains('已给出本场景的字段结构'), isFalse);
     expect(sys.contains('概述里标"无"的字段跳过'), isFalse);
-    // 节拍标签清单保留（分镜层职责）
-    expect(sys, contains('隐藏信息'));
-    expect(sys, contains('B故事补偿'));
-    expect(sys, contains('触底反弹'));
-    // 意外vs异常判定保留
-    expect(sys, contains('进程被外来因素中断'));
+    expect(sys.contains('对照场景概述字段'), isFalse);
   });
 
-  test('分镜概念库（v1696）——定义+判例+命名规程齐备', () {
+  test('分镜prompt零预置（v1698）——不暗示任何标签词表', () {
     final sys = PromptBuilder.buildShotSystemPrompt(true, false);
-    // 概念库段在位
-    expect(sys, contains('## 概念库'));
-    // 12概念每个都有定义句（＝号定义形态）
-    for (final c in ['异常＝', '意外＝', '对策＝', '结果＝', '触底反弹＝', '铺垫＝',
-      '认知差＝', '反转＝', '牺牲交换＝', '目标动机＝', '隐藏信息＝', 'B故事补偿＝']) {
-      expect(sys, contains(c), reason: '$c 定义缺失');
-    }
-    // 命名规程：先白描再贴标签+库是底不是顶
+    // 命名规程在位
+    expect(sys, contains('零预置'));
     expect(sys, contains('白描'));
-    expect(sys, contains('库是底不是顶'));
-    expect(sys, contains('自创准确名'));
-    // 本体说明：标签=对作者编排动作的命名
-    expect(sys, contains('对作者编排动作的命名'));
-  });
-
-  test('意外定义拓宽+开场反默认贴异常（v1697）', () {
-    final sys = PromptBuilder.buildShotSystemPrompt(true, false);
-    // 意外=出乎主角或读者意料的事件（不限于阻力，意料之外的帮助/机遇也算）
-    expect(sys, contains('出乎主角或读者意料的事件'));
-    expect(sys, contains('不限于阻力'));
-    expect(sys, contains('意料之外的帮助'));
-    // 开场反默认贴异常警告
-    expect(sys, contains('开场不默认贴异常'));
-    // 意料之外的判例（帮助也是意外）
-    expect(sys, contains('反而替他解决了妖兽'));
-    // 两条拆镜指令同步
-    final instr = PromptBuilder.buildShotInstruction(_FakeScene());
-    final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
-    for (final p in [instr, user]) {
-      expect(p, contains('出乎主角或读者意料的事件=意外'));
-      expect(p, contains('开场不默认贴异常'));
+    expect(sys, contains('归纳成一个准确的概念名'));
+    expect(sys, contains('名从内容长出来'));
+    // 理论标签词全部清零（不预置任何词表）
+    for (final w in ['异常', '意外', '对策', '触底反弹', '认知差', '牺牲交换',
+      '隐藏信息', 'B故事补偿', '目标动机', '概念库', '八字段']) {
+      expect(sys.contains(w), isFalse, reason: '$w 仍预置在分镜系统提示');
     }
+    // 输出示例field=内容型命名（非理论标签）
+    expect(sys, contains('蹲守被搅局1'));
+    // 一拍一镜+全覆盖自查保留
+    expect(sys, contains('一拍一镜'));
+    expect(sys, contains('切片全覆盖自查'));
   });
 
-  test('分镜指令/用户prompt带概念库指引（v1696）', () {
+  test('分镜指令/用户prompt零预置同步（v1698）', () {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
     for (final p in [instr, user]) {
-      expect(p, contains('铺垫N'));
-      expect(p, contains('认知差N'));
-      expect(p, contains('概念库与定义见系统提示'));
-      expect(p, contains('自创准确名'));
+      expect(p, contains('概念化命名'));
+      expect(p, contains('蹲守被搅局1'));
+      expect(p, contains('一拍一镜'));
+      expect(p.contains('意外'), isFalse);
+      expect(p.contains('异常N'), isFalse);
+      expect(p.contains('概念库'), isFalse);
     }
   });
 
@@ -102,7 +80,6 @@ void main() {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
     for (final p in [instr, user]) {
-      expect(p, contains('标签直接从正文自判'));
       expect(p.contains('对照场景概述字段'), isFalse);
       expect(p.contains('概述标"无"的字段跳过'), isFalse);
       expect(p.contains('概述标\\"无\\"的字段跳过'), isFalse);
