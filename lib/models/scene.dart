@@ -124,6 +124,7 @@ class Scene {
   String endText; // v320：本场景结束处分界原句（该句含之前归本场景）
   int globalIndex; // v431：全局场景流序号（全书唯一，弧线分组引用；-1=弧线内局部场景）
   String changes; // v473：本场景关键变化/得失（供弧线概述与closure提炼）
+  String arcBeatClass; // v1703：场景拍类（弧线零件提取AI标——场景=弧线的大拍子，四分法铺垫/意外/对策/结果复合+其他）
   String choreo; // v878：交手回合（v1218原"编排"）——分镜级=入口出口/推进关系/详略取舍；v1205内容=逐回合交手记录（世界初设/期望/言行/手段/意外反应/升级）
 
   bool continuation; // v437：跨窗口续写标记——与全局流最后场景合并，不持久化
@@ -140,6 +141,7 @@ class Scene {
     this.globalIndex = -1,
     this.continuation = false,
     this.changes = '',
+    this.arcBeatClass = '',
     this.choreo = '',
   });
 
@@ -163,6 +165,7 @@ class Scene {
       globalIndex: json['global_index'] ?? -1,
       continuation: json['continuation'] == true,
       changes: json['changes'] ?? '',
+      arcBeatClass: json['arc_beat_class'] ?? '',
       choreo: json['choreo'] ?? '',
     );
   }
@@ -179,6 +182,7 @@ class Scene {
     'end_text': endText,
     if (globalIndex >= 0) 'global_index': globalIndex,
     'changes': changes,
+    if (arcBeatClass.isNotEmpty) 'arc_beat_class': arcBeatClass,
   };
 }
 

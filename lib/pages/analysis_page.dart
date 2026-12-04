@@ -1569,7 +1569,7 @@ class _AnalysisPageState extends State<AnalysisPage>
       }
       for (final sc in an.scenes) {
         sb.writeln(
-          '场景${an.scenes.indexOf(sc) + 1}：${sc.name}（${sc.chapterRange}）',
+          '场景${an.scenes.indexOf(sc) + 1}：${sc.name}（${sc.chapterRange}${sc.arcBeatClass.isNotEmpty ? '·${sc.arcBeatClass}' : ''}）',
         );
         if (sc.summary.isNotEmpty) sb.writeln('概述：${sc.summary}');
         // v1084：场景级交手回合——标签对齐分镜页（场景交手回合记录），
@@ -1815,7 +1815,7 @@ class _AnalysisPageState extends State<AnalysisPage>
       }
       for (final sc in an.scenes) {
         sb.writeln(
-          '场景${an.scenes.indexOf(sc) + 1}：${sc.name}（${sc.chapterRange}）',
+          '场景${an.scenes.indexOf(sc) + 1}：${sc.name}（${sc.chapterRange}${sc.arcBeatClass.isNotEmpty ? '·${sc.arcBeatClass}' : ''}）',
         );
         if (sc.summary.isNotEmpty) sb.writeln('概述：${sc.summary}');
         // v1084：场景级交手回合——标签对齐分镜页（场景交手回合记录），

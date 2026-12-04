@@ -1690,7 +1690,7 @@ Future<bool> extractArcParts({
     (
       '弧线概述与剧情零件',
       PromptBuilder.buildArcStoryPartsSystemPrompt(),
-      buildTaskUser('请生成高质量弧线概述（七维演进+因果链两段式）并提取全套弧线零件（按系统提示的JSON格式输出）', withFore: true),
+      buildTaskUser('请生成高质量弧线概述（主题+因果链叙事两段式）与场景拍类（scene_beats）并提取全套弧线零件（按系统提示的JSON格式输出）', withFore: true),
       ['arc_summary', 'characters'],
     ),
     (
@@ -1765,13 +1765,53 @@ Future<bool> extractArcParts({
   final full = merged;
   // 目的+零件+facts+脑洞文风统一落merged（原三任务键集不变，目的两键新增）
   for (final k in [
-    'arc_summary', 'characters', 'conflicts', 'foreshadowing',
+    'arc_summary', 'scene_beats', 'characters', 'conflicts', 'foreshadowing',
     'arc_functions', 'irreversible_changes', 'emotional_curve',
     'worldbuilding_facts', 'author_fantasy', 'ink_hobby', 'style_dna',
   ]) {
     if (full[k] != null) merged[k] = full[k];
   }
   sanitizeParts(merged); // v1163：AI粘连带净化（💎不可逆变化切出归还）
+  // v1703：场景拍类回写——场景=弧线的大拍子（AI标的scene_beats写进
+  // Scene.arcBeatClass，弧线页拍子链与WB直写消费；双容器都写防实例分叉）
+  {
+    final beats = <String, String>{};
+    if (merged['scene_beats'] is List) {
+      for (final e in (merged['scene_beats'] as List).whereType<Map>()) {
+        final n = (e['scene'] ?? '').toString().trim();
+        final b = (e['beat'] ?? '').toString().trim();
+        if (n.isNotEmpty && b.isNotEmpty) beats[n] = b;
+      }
+    }
+    if (beats.isNotEmpty) {
+      final sf = arc.sceneFrom;
+      final st = arc.sceneTo;
+      final targets = <Scene>[
+        if (sf >= 1 && st >= sf && st <= state.globalScenes.length)
+          ...state.globalScenes.sublist(sf - 1, st),
+        ...?state.arcScenes[arc.number.toString()],
+      ];
+      var hit = 0;
+      for (final sc in targets) {
+        final b = beats[sc.name.trim()];
+        if (b != null && b != sc.arcBeatClass) {
+          sc.arcBeatClass = b;
+          hit++;
+        } else if (b != null) {
+          hit++;
+        }
+      }
+      if (hit > 0) {
+        state.saveGlobalScenes();
+        state.saveArcScenes();
+        log('✓ 弧线${arc.number}场景拍类已标注（$hit/${beats.length}拍）');
+      } else {
+        log('⚠ 弧线${arc.number}场景拍类0命中（scene_beats场景名与场景清单不匹配）');
+      }
+    } else {
+      log('⚠ 弧线${arc.number}：AI未输出scene_beats键，场景拍子链缺位');
+    }
+  }
   // v1244：conflicts条目归一化——AI偶发输出对象形态且键名漂移（渲染端
   // arc_parts_view只认type/description，键名不匹配=空条目63084截图实证）
   if (merged['conflicts'] is List) {
