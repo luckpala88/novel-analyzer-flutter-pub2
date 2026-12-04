@@ -1272,6 +1272,24 @@ class _AnalysisPageState extends State<AnalysisPage>
                 ),
               ),
             ),
+          // v1699：拍子链（TA 17:30提议）——场景的编排手法一眼可见：拍名按序连线
+          if (hasShots && isExpanded)
+            Container(
+              margin: const EdgeInsets.only(left: 10, bottom: 2),
+              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+              child: Text(
+                '拍子链：' +
+                    shots
+                        .where((s) => s.fieldLabel.isNotEmpty)
+                        .map((s) => s.fieldLabel)
+                        .join(' → '),
+                style: TextStyle(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w600,
+                  color: V469Style.accent,
+                ),
+              ),
+            ),
           if (hasShots && isExpanded)
             ...shots.asMap().entries.map((entry) {
               final shi = entry.key;
@@ -1418,12 +1436,10 @@ class _AnalysisPageState extends State<AnalysisPage>
           ),
           // v1683：三段式思路复盘（用户定稿完全替换九维）——field+theme+
           // 扣题/庸笔/妙笔；旧how存量兜底一行
-          // v1686：字段→角度（用户裁决11:12——「字段」难理解；表现手法会撞craft）
-          dimLine('🧭', '角度', shot.fieldLabel, const Color(0xFF1E40AF)),
-          // v1670：分镜主题（命题作文式题目）——独立字段紧跟字段行
-          if (shot.theme.isNotEmpty)
-            dimLine('🏷', '主题', shot.theme, const Color(0xFF15803D)),
+          // v1699：角度→编排（拍子=编排动作，行放拍名）+行序扣题居首（TA 17:30裁决：
+          // 扣题→编排→庸笔→妙笔，分镜主题并入扣题，theme行删除——旧数据不显示）
           dimLine('🎯', '扣题', shot.point, const Color(0xFF0E7490)),
+          dimLine('🧭', '编排', shot.fieldLabel, const Color(0xFF1E40AF)),
           dimLine('🪶', '庸笔', shot.plain, const Color(0xFF6B7280)),
           dimLine('✍', '妙笔', shot.craft, const Color(0xFFB45309)),
           // v1683：旧存量how兜底（新拆数据point/plain/craft三段式）

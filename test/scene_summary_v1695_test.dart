@@ -76,6 +76,27 @@ void main() {
     }
   });
 
+  test('分镜五维（v1699）——主题并入扣题+行序', () {
+    final sys = PromptBuilder.buildShotSystemPrompt(true, false);
+    // 五维清单
+    expect(sys, contains('五维'));
+    // theme维度删除
+    expect(sys.contains('theme（v1670分镜主题）'), isFalse);
+    expect(sys.contains('命题作文式题目'), isFalse);
+    expect(sys.contains('"theme"'), isFalse);
+    // 扣题强化=哪一点+工序
+    expect(sys, contains('扣的是**场景主题**的哪一点'));
+    expect(sys, contains('点明对应场景主题的具体方面'));
+    // 指令侧同步
+    final instr = PromptBuilder.buildShotInstruction(_FakeScene());
+    final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
+    for (final p in [instr, user]) {
+      expect(p.contains('theme（分镜主题）'), isFalse);
+      expect(p.contains('"theme"'), isFalse);
+      expect(p, contains('哪一点'));
+    }
+  });
+
   test('分镜指令/用户prompt不再引场景概述字段', () {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
