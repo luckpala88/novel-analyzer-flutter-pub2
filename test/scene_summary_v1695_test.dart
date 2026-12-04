@@ -95,9 +95,11 @@ void main() {
     expect(sys.contains('theme（v1670分镜主题）'), isFalse);
     expect(sys.contains('命题作文式题目'), isFalse);
     expect(sys.contains('"theme"'), isFalse);
-    // 扣题强化=哪一点+工序
+    // 扣题白话化（v1702）：哪一点+怎么扣的，工序词头废除
     expect(sys, contains('扣的是**场景主题**的哪一点'));
-    expect(sys, contains('点明对应场景主题的具体方面'));
+    expect(sys, contains('一句白话'));
+    expect(sys.contains('工序动词'), isFalse);
+    expect(sys.contains('立标尺/翻定性'), isFalse);
     // 指令侧同步
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
