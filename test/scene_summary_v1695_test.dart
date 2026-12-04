@@ -49,15 +49,18 @@ void main() {
     // 命名规程在位
     expect(sys, contains('零预置'));
     expect(sys, contains('白描'));
-    expect(sys, contains('归纳成一个准确的概念名'));
-    expect(sys, contains('名从内容长出来'));
+    expect(sys, contains('归纳成一个易读的短句'));
+    expect(sys, contains('从内容里长出来'));
+    // v1700：短句易读令
+    expect(sys, contains('主谓完整'));
+    expect(sys, contains('缩略词式四字拼接'));
     // 理论标签词全部清零（不预置任何词表）
     for (final w in ['异常', '意外', '对策', '触底反弹', '认知差', '牺牲交换',
       '隐藏信息', 'B故事补偿', '目标动机', '概念库', '八字段']) {
       expect(sys.contains(w), isFalse, reason: '$w 仍预置在分镜系统提示');
     }
     // 输出示例field=内容型命名（非理论标签）
-    expect(sys, contains('蹲守被搅局1'));
+    expect(sys, contains('蹲守即将得手时被搅局1'));
     // 一拍一镜+全覆盖自查保留
     expect(sys, contains('一拍一镜'));
     expect(sys, contains('切片全覆盖自查'));
@@ -67,8 +70,8 @@ void main() {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
     for (final p in [instr, user]) {
-      expect(p, contains('概念化命名'));
-      expect(p, contains('蹲守被搅局1'));
+      expect(p, contains('易读短句'));
+      expect(p, contains('客套话刚出口就被冷脸打断'));
       expect(p, contains('一拍一镜'));
       expect(p.contains('意外'), isFalse);
       expect(p.contains('异常N'), isFalse);
