@@ -51,6 +51,34 @@ void main() {
     expect(sys, contains('进程被外来因素中断'));
   });
 
+  test('分镜概念库（v1696）——定义+判例+命名规程齐备', () {
+    final sys = PromptBuilder.buildShotSystemPrompt(true, false);
+    // 概念库段在位
+    expect(sys, contains('## 概念库'));
+    // 12概念每个都有定义句（＝号定义形态）
+    for (final c in ['异常＝', '意外＝', '对策＝', '结果＝', '触底反弹＝', '铺垫＝',
+      '认知差＝', '反转＝', '牺牲交换＝', '目标动机＝', '隐藏信息＝', 'B故事补偿＝']) {
+      expect(sys, contains(c), reason: '$c 定义缺失');
+    }
+    // 命名规程：先白描再贴标签+库是底不是顶
+    expect(sys, contains('白描'));
+    expect(sys, contains('库是底不是顶'));
+    expect(sys, contains('自创准确名'));
+    // 本体说明：标签=对作者编排动作的命名
+    expect(sys, contains('对作者编排动作的命名'));
+  });
+
+  test('分镜指令/用户prompt带概念库指引（v1696）', () {
+    final instr = PromptBuilder.buildShotInstruction(_FakeScene());
+    final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
+    for (final p in [instr, user]) {
+      expect(p, contains('铺垫N'));
+      expect(p, contains('认知差N'));
+      expect(p, contains('概念库与定义见系统提示'));
+      expect(p, contains('自创准确名'));
+    }
+  });
+
   test('分镜指令/用户prompt不再引场景概述字段', () {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
