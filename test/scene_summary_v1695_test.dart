@@ -2,6 +2,7 @@
 // ——场景prompt禁再产出六字段；分镜prompt禁再"对照场景概述字段"。
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_analyzer/utils/prompt_builder.dart';
+import 'package:novel_analyzer/models/scene.dart';
 
 void main() {
   test('场景扫描prompt=v1695三字段（主题+基调+情节概述）', () {
@@ -54,8 +55,13 @@ void main() {
     // v1700：短句易读令
     expect(sys, contains('主谓完整'));
     expect(sys, contains('缩略词式四字拼接'));
-    // 理论标签词全部清零（不预置任何词表）
-    for (final w in ['异常', '意外', '对策', '触底反弹', '认知差', '牺牲交换',
+    // v1701：拍类四分法（意外/对策=beat_class分类层合法词，不再全禁）
+    expect(sys, contains('beat_class'));
+    expect(sys, contains('四大类'));
+    expect(sys, contains('固定分类层'));
+    expect(sys, contains('"beat_class":"意外"'));
+    // 细理论标签词清零（拍类四分法之外无词表）
+    for (final w in ['异常', '触底反弹', '认知差', '牺牲交换',
       '隐藏信息', 'B故事补偿', '目标动机', '概念库', '八字段']) {
       expect(sys.contains(w), isFalse, reason: '$w 仍预置在分镜系统提示');
     }
@@ -73,16 +79,18 @@ void main() {
       expect(p, contains('易读短句'));
       expect(p, contains('客套话刚出口就被冷脸打断'));
       expect(p, contains('一拍一镜'));
-      expect(p.contains('意外'), isFalse);
+      // v1701：拍类四分法同步进指令
+      expect(p, contains('beat_class'));
+      expect(p, contains('铺垫/意外/对策/结果'));
       expect(p.contains('异常N'), isFalse);
       expect(p.contains('概念库'), isFalse);
     }
   });
 
-  test('分镜五维（v1699）——主题并入扣题+行序', () {
+  test('分镜六维（v1699+v1701）——主题并入扣题+拍类四分法', () {
     final sys = PromptBuilder.buildShotSystemPrompt(true, false);
-    // 五维清单
-    expect(sys, contains('五维'));
+    // 六维清单
+    expect(sys, contains('六维'));
     // theme维度删除
     expect(sys.contains('theme（v1670分镜主题）'), isFalse);
     expect(sys.contains('命题作文式题目'), isFalse);
@@ -98,6 +106,10 @@ void main() {
       expect(p.contains('"theme"'), isFalse);
       expect(p, contains('哪一点'));
     }
+    // 拍类模型序列化（v1701）
+    final shot = Shot.fromJson({'field': '测试拍', 'beat_class': '意外+对策'});
+    expect(shot.beatClass, '意外+对策');
+    expect(shot.toJson()['beat_class'], '意外+对策');
   });
 
   test('分镜指令/用户prompt不再引场景概述字段', () {

@@ -1278,10 +1278,12 @@ class _AnalysisPageState extends State<AnalysisPage>
               margin: const EdgeInsets.only(left: 10, bottom: 2),
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
               child: Text(
+                // v1701：拍子链带拍类括号（铺垫/意外/对策/结果——链即编排节奏骨架）
                 '拍子链：' +
                     shots
                         .where((s) => s.fieldLabel.isNotEmpty)
-                        .map((s) => s.fieldLabel)
+                        .map((s) => s.fieldLabel +
+                            (s.beatClass.isNotEmpty ? '（${s.beatClass}）' : ''))
                         .join(' → '),
                 style: TextStyle(
                   fontSize: 10.5,
@@ -1439,7 +1441,13 @@ class _AnalysisPageState extends State<AnalysisPage>
           // v1699：角度→编排（拍子=编排动作，行放拍名）+行序扣题居首（TA 17:30裁决：
           // 扣题→编排→庸笔→妙笔，分镜主题并入扣题，theme行删除——旧数据不显示）
           dimLine('🎯', '扣题', shot.point, const Color(0xFF0E7490)),
-          dimLine('🧭', '编排', shot.fieldLabel, const Color(0xFF1E40AF)),
+          // v1701：拍类括号随拍名（TA 17:47裁决——括号形式进世界书便于改编保功能）
+          dimLine(
+              '🧭',
+              '编排',
+              shot.fieldLabel +
+                  (shot.beatClass.isNotEmpty ? '（${shot.beatClass}）' : ''),
+              const Color(0xFF1E40AF)),
           dimLine('🪶', '庸笔', shot.plain, const Color(0xFF6B7280)),
           dimLine('✍', '妙笔', shot.craft, const Color(0xFFB45309)),
           // v1683：旧存量how兜底（新拆数据point/plain/craft三段式）
@@ -1573,7 +1581,7 @@ class _AnalysisPageState extends State<AnalysisPage>
           final sh = sc.shots[i];
           // v1307：字段分镜一行制——"分镜N：意外1"（旧九维度行废除，空维度
           // 行在新定义下全是垃圾行；旧维度有值的存量条目兼容显示）
-          sb.write('分镜${i + 1}：${sh.fieldLabel}');
+          sb.write('分镜${i + 1}：${sh.fieldLabel}${sh.beatClass.isNotEmpty ? '（${sh.beatClass}）' : ''}');
           if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
           // v1683三段式（用户定稿替换旧维度）——扣题/庸笔/妙笔
           if (sh.point.isNotEmpty) sb.write('｜扣题：${sh.point}');
@@ -1818,7 +1826,7 @@ class _AnalysisPageState extends State<AnalysisPage>
         for (var i = 0; i < sc.shots.length; i++) {
           final sh = sc.shots[i];
           // v1307：字段分镜一行制（同直写条目）
-          sb.write('分镜${i + 1}：${sh.fieldLabel}');
+          sb.write('分镜${i + 1}：${sh.fieldLabel}${sh.beatClass.isNotEmpty ? '（${sh.beatClass}）' : ''}');
           if (sh.theme.isNotEmpty) sb.write('｜主题：${sh.theme}');
           // v1683三段式（同直写条目）——扣题/庸笔/妙笔
           if (sh.point.isNotEmpty) sb.write('｜扣题：${sh.point}');

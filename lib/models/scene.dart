@@ -3,7 +3,8 @@ import '../utils/chinese_number.dart';
 
 /// 叙事分镜模型
 class Shot {
-  String field; // v1313：字段标注（字段分镜新定义——"意外1"/"对策2"/"触底反弹"）
+  String field; // v1313：字段标注→v1700拍名（易读短句）→v1701拍类括号（beatClass渲染随拍名）
+  String beatClass; // v1701：拍类粗分类（铺垫/意外/对策/结果，复合如"意外+对策"，其他）——抽象学习层，改编保功能信号
   String theme; // v1670：分镜主题（命题作文式题目——本镜"写什么"的抽象写作母题，去专名可复用）
   String focus; // 聚焦点（内容层：原著具体内容；旧版分镜语义，新拆解为空）
   String shotType; // 镜头类型: 特写/近景/中景/远景/全景
@@ -28,6 +29,7 @@ class Shot {
 
   Shot({
     this.field = '',
+    this.beatClass = '',
     this.theme = '',
     this.how = '',
     this.point = '',
@@ -54,6 +56,7 @@ class Shot {
   factory Shot.fromJson(Map<String, dynamic> json) {
     return Shot(
       field: json['field'] ?? '',
+      beatClass: json['beat_class'] ?? json['beatClass'] ?? '',
       theme: json['theme'] ?? '',
       focus: json['focus'] ?? '',
       shotType: json['shot_type'] ?? json['shotType'] ?? '',
@@ -84,6 +87,7 @@ class Shot {
 
   Map<String, dynamic> toJson() => {
     if (field.isNotEmpty) 'field': field,
+    if (beatClass.isNotEmpty) 'beat_class': beatClass,
     if (theme.isNotEmpty) 'theme': theme,
     if (how.isNotEmpty) 'how': how,
     if (point.isNotEmpty) 'point': point,
