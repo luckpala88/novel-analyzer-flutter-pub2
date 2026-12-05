@@ -2731,7 +2731,7 @@ return true;
                             children: [
                               Expanded(
                                 child: Text(
-                                  '场景${e.key + 1}：${sc.name}'
+                                  '场景${e.key + 1}：${sc.name}${sc.arcBeatClass.isNotEmpty ? '（${sc.arcBeatClass}）' : ''}'
                                   '${scOpen ? '' : '\n　　${ov.length > 60 ? '${ov.substring(0, 60)}…' : ov}'}',
                                   style: TextStyle(fontSize: _cf(11)),
                                 ),
@@ -2761,7 +2761,7 @@ return true;
                               label: '🔍切片',
                               primary: false,
                               onTap: () => _showSliceDialog(
-                                  '场景${e.key + 1}：${sc.name}（切片）',
+                                  '场景${e.key + 1}：${sc.name}${sc.arcBeatClass.isNotEmpty ? '（${sc.arcBeatClass}）' : ''}（切片）',
                                   sc.text),
                             ),
                           ),
@@ -5766,7 +5766,7 @@ return true;
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '场景${bi + 1}：${scene.name}',
+                              '场景${bi + 1}：${scene.name}${scene.arcBeatClass.isNotEmpty ? '（${scene.arcBeatClass}）' : ''}',
                               style: const TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w500,

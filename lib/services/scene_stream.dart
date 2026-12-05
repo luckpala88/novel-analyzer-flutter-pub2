@@ -600,7 +600,7 @@ void showGlobalScenesViewer(BuildContext context, AppState state) {
                     onTap: () {
                       showSliceViewerSheet(
                         context,
-                        title: '场景${i + 1}：${sc.name}（${sc.chapterRange}）',
+                        title: '场景${i + 1}：${sc.name}${sc.arcBeatClass.isNotEmpty ? '（${sc.arcBeatClass}）' : ''}（${sc.chapterRange}）',
                         text: sc.text,
                       );
                     },

@@ -894,7 +894,7 @@ const SizedBox(height: 8),
                                                         showSliceViewerSheet(
                                                       context,
                                                       title:
-                                                          '场景${sc.globalIndex + 1}：${sc.name}',
+                                                          '场景${sc.globalIndex + 1}：${sc.name}${sc.arcBeatClass.isNotEmpty ? '（${sc.arcBeatClass}）' : ''}',
                                                       text: sc.text,
                                                     ),
                                                   ),
