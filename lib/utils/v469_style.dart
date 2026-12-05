@@ -42,7 +42,7 @@ class V469Style {
   static Color get bodyText =>
       _night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A);
   static Color get dimText =>
-      _night ? const Color(0xFFCFC5B4) : const Color(0xFF475569);
+      _night ? const Color(0xFFCFC5B4) : const Color(0xFF1E293B); // v1714白天加深（TA 21:33）
   /// 字段标签色夜间提亮（向白混50%，白天原值）
   static Color brighten(Color day) =>
       _night ? (Color.lerp(day, const Color(0xFFFFFFFF), 0.5) ?? day) : day;
