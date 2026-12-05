@@ -819,13 +819,13 @@ class _AnalysisPageState extends State<AnalysisPage>
                       // v969：分行布局——复制按钮上移标题行，概述全文独占行
                       Row(
                         children: [
-                          const Expanded(
+                          Expanded(
                             child: Text(
                               '📝 弧线概述（详细）',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
-                                color: Color(0xFF475569),
+                                color: V469Style.dimText,
                               ),
                             ),
                           ),
@@ -1176,13 +1176,13 @@ class _AnalysisPageState extends State<AnalysisPage>
                   // v969：分行布局——复制按钮上移标题行，概述独占行
                   Row(
                     children: [
-                      const Expanded(
+                      Expanded(
                         child: Text(
                           '📋 场景概述',
                           style: TextStyle(
                             fontSize: 10.5,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF475569),
+                            color: V469Style.dimText,
                           ),
                         ),
                       ),
@@ -1362,19 +1362,20 @@ class _AnalysisPageState extends State<AnalysisPage>
             children: [
               TextSpan(
                 text: '$icon ',
-                style: TextStyle(fontSize: 11, color: color),
+                style: TextStyle(
+                    fontSize: 11, color: V469Style.brighten(color)),
               ),
               TextSpan(
                 text: '$label：',
                 style: TextStyle(
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
-                  color: color,
+                  color: V469Style.brighten(color),
                 ),
               ),
               TextSpan(
                 text: value,
-                style: const TextStyle(fontSize: 11, color: Color(0xFF475569)),
+                style: TextStyle(fontSize: 11, color: V469Style.dimText),
               ),
             ],
           ),
@@ -1417,9 +1418,9 @@ class _AnalysisPageState extends State<AnalysisPage>
               Expanded(
                 child: Text(
                   shot.content.isNotEmpty ? shot.content : shot.focus,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 11.5,
-                    color: Color(0xFF0F172A),
+                    color: V469Style.bodyText,
                     height: 1.4,
                   ),
                 ),

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/v469_style.dart';
 
 
 /// v119新UI公共组件库
@@ -479,6 +480,12 @@ class FieldColoredText extends StatelessWidget {
 
   /// v1287：字段头色按变体统一——弧线级靛蓝/场景级金棕（用户裁决：弧线八字段一色、场景八字段另一色）
   static Color fieldColor(String variant) {
+    // v1712：夜间提亮（原靛蓝/金棕在黑底上读不清）
+    if (V469Style.isNight) {
+      return variant == 'arc'
+          ? const Color(0xFF93AEF5)
+          : const Color(0xFFE6B45C);
+    }
     return variant == 'arc'
         ? const Color(0xFF1D4ED8) // 靛蓝：弧线级编排字段
         : const Color(0xFFB45309); // 金棕：场景级字段（暖主题）
@@ -503,7 +510,7 @@ class FieldColoredText extends StatelessWidget {
           style: TextStyle(
             fontSize: fontSize,
             fontWeight: FontWeight.w700,
-            color: const Color(0xFF8B5CF6), // 紫：体系标签（分镜页同款）
+            color: V469Style.brighten(const Color(0xFF8B5CF6)), // 紫：体系标签（分镜页同款）
           ),
         ));
         spans.add(TextSpan(
@@ -551,7 +558,7 @@ class FieldColoredText extends StatelessWidget {
         style: TextStyle(
           fontSize: fontSize,
           fontWeight: FontWeight.w700,
-          color: const Color(0xFFB45309), // 金棕：角色名
+          color: V469Style.brighten(const Color(0xFFB45309)), // 金棕：角色名
         ),
       ));
       spans.add(TextSpan(

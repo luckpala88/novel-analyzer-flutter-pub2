@@ -773,12 +773,12 @@ const SizedBox(height: 8),
                                               CrossAxisAlignment.start,
                                           children: [
                                             if (hasDetail) ...[
-                                              const Text(
+                                              Text(
                                                 '📋 弧线概述',
                                                 style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
-                                                  color: Color(0xFF475569),
+                                                  color: V469Style.dimText,
                                                 ),
                                               ),
                                               FieldColoredText(
