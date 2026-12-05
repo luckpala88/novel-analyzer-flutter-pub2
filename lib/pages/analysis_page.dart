@@ -1282,26 +1282,6 @@ class _AnalysisPageState extends State<AnalysisPage>
                 ),
               ),
             ),
-          // v1699：拍子链（TA 17:30提议）——场景的编排手法一眼可见：拍名按序连线
-          if (hasShots && isExpanded)
-            Container(
-              margin: const EdgeInsets.only(left: 10, bottom: 2),
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              child: Text(
-                // v1701：拍子链带拍类括号（铺垫/意外/对策/结果——链即编排节奏骨架）
-                '拍子链：' +
-                    shots
-                        .where((s) => s.fieldLabel.isNotEmpty)
-                        .map((s) => s.fieldLabel +
-                            (s.beatClass.isNotEmpty ? '（${s.beatClass}）' : ''))
-                        .join(' → '),
-                style: TextStyle(
-                  fontSize: 10.5,
-                  fontWeight: FontWeight.w600,
-                  color: V469Style.accent,
-                ),
-              ),
-            ),
           if (hasShots && isExpanded)
             ...shots.asMap().entries.map((entry) {
               final shi = entry.key;
@@ -1450,14 +1430,15 @@ class _AnalysisPageState extends State<AnalysisPage>
           // 扣题/庸笔/妙笔；旧how存量兜底一行
           // v1699：角度→编排（拍子=编排动作，行放拍名）+行序扣题居首（TA 17:30裁决：
           // 扣题→编排→庸笔→妙笔，分镜主题并入扣题，theme行删除——旧数据不显示）
-          dimLine('🎯', '扣题', shot.point, const Color(0xFF0E7490)),
-          // v1701：拍类括号随拍名（TA 17:47裁决——括号形式进世界书便于改编保功能）
+          // v1711：编排→编排链并挪到首字段（TA 18:36——分镜页独立拍子链行废除，
+          // 每镜首行拍名（拍类）顺下来即拍子链）；v1701拍类括号随拍名
           dimLine(
               '🧭',
-              '编排',
+              '编排链',
               shot.fieldLabel +
                   (shot.beatClass.isNotEmpty ? '（${shot.beatClass}）' : ''),
               const Color(0xFF1E40AF)),
+          dimLine('🎯', '扣题', shot.point, const Color(0xFF0E7490)),
           dimLine('🪶', '庸笔', shot.plain, const Color(0xFF6B7280)),
           dimLine('✍', '妙笔', shot.craft, const Color(0xFFB45309)),
           // v1683：旧存量how兜底（新拆数据point/plain/craft三段式）
