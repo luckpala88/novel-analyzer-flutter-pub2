@@ -767,26 +767,22 @@ const SizedBox(height: 8),
                                         final detail =
                                             (meta?['arc_summary_detailed'] ?? '')
                                                 .toString();
-                                        final ov = detail.trim().isNotEmpty
-                                            ? detail.trim()
-                                            : arc.summary;
+                                        final hasDetail = detail.trim().isNotEmpty;
                                         return Column(
                                           crossAxisAlignment:
                                               CrossAxisAlignment.start,
                                           children: [
-                                            if (ov.isNotEmpty) ...[
-                                              Text(
-                                                detail.trim().isNotEmpty
-                                                    ? '📋 弧线概述'
-                                                    : '📝 弧线概述',
-                                                style: const TextStyle(
+                                            if (hasDetail) ...[
+                                              const Text(
+                                                '📋 弧线概述',
+                                                style: TextStyle(
                                                   fontSize: 11,
                                                   fontWeight: FontWeight.w700,
-                                                  color: const Color(0xFF475569),
+                                                  color: Color(0xFF475569),
                                                 ),
                                               ),
                                               FieldColoredText(
-                                                text: ov,
+                                                text: detail.trim(),
                                                 fontSize: 12.5,
                                                 height: 1.5,
                                                 baseColor: V469Style.textSec,
@@ -794,6 +790,13 @@ const SizedBox(height: 8),
                                               ),
                                               const SizedBox(height: 8),
                                             ],
+                                            // v1706：分组临时概述折叠显示（TA 13:15——零件重跑期间
+                                            // 回落显示的分组概述默认收起，点击展开看具体内容）
+                                            if (arc.summary.trim().isNotEmpty)
+                                              _GroupSummaryCollapsible(
+                                                text: arc.summary,
+                                                isPlaceholder: !hasDetail,
+                                              ),
                                           ],
                                         );
                                       }),
@@ -1380,6 +1383,63 @@ const SizedBox(height: 8),
           style: TextStyle(fontSize: 11, color: value ? null : Colors.grey),
         ),
       ],
+    );
+  }
+}
+
+/// v1706：分组临时概述折叠行（TA 13:15）——默认收起，点击展开
+/// isPlaceholder=true：零件提取未完成时的回落态（标签提示"生成中"）
+class _GroupSummaryCollapsible extends StatefulWidget {
+  final String text;
+  final bool isPlaceholder;
+  const _GroupSummaryCollapsible({
+    required this.text,
+    required this.isPlaceholder,
+  });
+
+  @override
+  State<_GroupSummaryCollapsible> createState() =>
+      _GroupSummaryCollapsibleState();
+}
+
+class _GroupSummaryCollapsibleState extends State<_GroupSummaryCollapsible> {
+  bool _open = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final label = widget.isPlaceholder
+        ? '📝 分组临时概述（弧线概述生成中，点击展开）'
+        : '📝 分组临时概述（点击展开）';
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() => _open = !_open),
+            child: Text(
+              (_open ? '▼ ' : '▲ ') + label,
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF475569),
+              ),
+            ),
+          ),
+          if (_open)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: FieldColoredText(
+                text: widget.text,
+                fontSize: 12,
+                height: 1.5,
+                baseColor: V469Style.textSec,
+                variant: 'arc',
+              ),
+            ),
+        ],
+      ),
     );
   }
 }
