@@ -46,7 +46,7 @@ class V469Style {
   static Color get bodyText =>
       _night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A);
   static Color get dimText =>
-      _night ? const Color(0xFFCFC5B4) : const Color(0xFF475569);
+      _night ? const Color(0xFFCFC5B4) : const Color(0xFF334155); // v1717白天加深一档（TA 22:59）
   /// 字段标签色夜间提亮（向白混50%，白天原值）
   static Color brighten(Color day) =>
       _night ? (Color.lerp(day, const Color(0xFFFFFFFF), 0.5) ?? day) : day;
@@ -89,7 +89,7 @@ class V469Style {
   // ── 分镜卡专用（v469 slate系）──
   // v1554：分镜卡夜间跟随
   static Color get shotBg =>
-      _night ? const Color(0xFF1B1814) : const Color(0xFFF8FAFC);
+      _night ? const Color(0xFF1B1814) : const Color(0xFFF0F4F8);
   static Color get shotBorder =>
       _night ? const Color(0xFF3C352C) : const Color(0xFFE2E8F0);
   static Color get shotBadgeBg =>
