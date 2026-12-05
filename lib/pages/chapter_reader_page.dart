@@ -557,7 +557,7 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
               chapter: widget.chapters[_currentIndex],
               fontSize: _fontSize,
               lineHeight: _lineHeight,
-              textColor: V469Style.textMain, // v1558
+              textColor: V469Style.readerText, // v1558；v1713夜间金黄
               onPrev: _currentIndex > 0
                   ? () => _goToChapter(_currentIndex - 1, toLastPage: true)
                   : null,

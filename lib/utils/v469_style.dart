@@ -36,6 +36,9 @@ class V469Style {
   /// v1581：夜间开关公开（页面局部控件如TabBar按此切色）
   static bool get isNight => _night;
   /// v1712：夜间可读性——正文/字段值灰字夜间改亮暖白（白天原值不变）
+  /// v1713：阅读器夜间字色偏金黄（TA 20:31——原灰暗）
+  static Color get readerText =>
+      _night ? const Color(0xFFE3C88A) : const Color(0xFF000000);
   static Color get bodyText =>
       _night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A);
   static Color get dimText =>
@@ -44,9 +47,9 @@ class V469Style {
   static Color brighten(Color day) =>
       _night ? (Color.lerp(day, const Color(0xFFFFFFFF), 0.5) ?? day) : day;
   static Color get textMain =>
-      _night ? const Color(0xFFE8DFD0) : const Color(0xFF000000);
+      _night ? const Color(0xFFCFC3AE) : const Color(0xFF000000);
   static Color get textSec =>
-      _night ? const Color(0xFFE8DFD0) : const Color(0xFF000000);
+      _night ? const Color(0xFFCFC3AE) : const Color(0xFF000000);
   static Color get textMuted =>
       _night ? const Color(0xFFA6977F) : const Color(0xFF9A8B80);
   static Color get border =>
