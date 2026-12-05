@@ -407,6 +407,8 @@ class _ChapterReaderPageState extends State<ChapterReaderPage> {
     // v417：build时捕获章号——切章dispose的flush闭包用旧章号（防写错章）
     final idxForSave = _currentIndex;
     return Scaffold(
+      // v1713：夜间底色对齐全APP暗黑（TA 20:40——原走主题1E1A15偏棕亮）；白天不变
+      backgroundColor: V469Style.isNight ? V469Style.chatBg : null,
       // v193：AppBar工具行一行——按钮组+章节标题+页码（标题页码挪到目录右边，小字号）
       // v197：AppBar工具行——按钮区固定一行（横向滚动），标题页码行内省空间
       //（旧Wrap折行时标题长会把按钮挤成两行、压缩正文高度）
