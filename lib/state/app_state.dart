@@ -1132,6 +1132,38 @@ class AppState extends ChangeNotifier {
       }
     }
 
+    // v1718：存量概述去场景编号形态（v1708按场景换行+（场景N）行首标注已废——TA 01:18
+    // 读起来不连贯）：幂等剥行首编号标并把断行接回连贯段落（内容不改，重跑零件才是新形态）
+    if (arcScan != null && arcAnalyses.isNotEmpty) {
+      var stripped = 0;
+      final tag = RegExp(r'^[（(]场景\d+(?:-\d+)?[）)]\s*');
+      for (final a in arcScan!.arcs) {
+        final m = arcAnalyses[a.number.toString()]?.metadata;
+        if (m == null) continue;
+        for (final k in ['arc_summary_detailed', 'arc_summary']) {
+          final t = m[k]?.toString();
+          if (t == null || !tag.hasMatch(t)) continue;
+          final lines = t.split('\n');
+          final out = <String>[];
+          for (final l in lines) {
+            final r = l.replaceFirst(tag, '');
+            if (r.isEmpty) continue;
+            if (out.isNotEmpty && !out.last.startsWith('【') && !r.startsWith('【')) {
+              out[out.length - 1] = out.last + r;
+            } else {
+              out.add(r);
+            }
+          }
+          m[k] = out.join('\n');
+          stripped++;
+        }
+      }
+      if (stripped > 0) {
+        saveArcAnalyses();
+        apiLog('↻ v1718：$stripped处概述已剥场景编号标接回连贯段（重跑零件即得300-400字新形态）');
+      }
+    }
+
     // v1154：世界状态账本
     final ledgerJson = storage.readFile('${p}state_ledger.json');
     if (ledgerJson != null && ledgerJson.isNotEmpty) {
