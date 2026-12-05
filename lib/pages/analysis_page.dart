@@ -1079,6 +1079,16 @@ class _AnalysisPageState extends State<AnalysisPage>
                             fontWeight: FontWeight.w400,
                           ),
                         ),
+                      // v1710：场景拍类括号随标题（TA 15:10全UI覆盖，18:25截图分镜页漏网）
+                      if ((analyzedScene?.arcBeatClass ?? '').isNotEmpty)
+                        TextSpan(
+                          text: '（${analyzedScene!.arcBeatClass}）',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            color: V469Style.accent,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
                     ],
                   ),
                 ),
