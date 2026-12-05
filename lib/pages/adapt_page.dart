@@ -1729,7 +1729,7 @@ return true;
                   : const Color(0xFF2C5E8E),
               unselectedLabelColor: V469Style.isNight
                   ? const Color(0xFF8A7A64)
-                  : const Color(0xFF5B7A99),
+                  : V469Style.arcBody,
               indicatorColor: V469Style.isNight
                   ? const Color(0xFFD4C6A8)
                   : const Color(0xFF2C5E8E),
@@ -2112,7 +2112,7 @@ return true;
               Expanded(
                 child: Text('分镜独立温度：帮想${g.suggest.toStringAsFixed(1)}｜草稿${g.draft.toStringAsFixed(1)}（勾选后AI用这两组温度）',
                     style: TextStyle(
-                        fontSize: _cf(10), color: const Color(0xFF5B7A99))),
+                        fontSize: _cf(10), color: V469Style.arcBody)),
               ),
             ],
           ),
@@ -2135,7 +2135,7 @@ return true;
           width: 40,
           child: Text(label,
               style: TextStyle(
-                  fontSize: _cf(11), color: const Color(0xFF5B7A99))),
+                  fontSize: _cf(11), color: V469Style.arcBody)),
         ),
         Expanded(
           child: Slider(
@@ -2178,7 +2178,7 @@ return true;
             Expanded(
               child: Text('设计自审（生成后AI审核设计是否落实为符合作家风格的具体情节，不合格推翻重来）',
                   style: TextStyle(
-                      fontSize: _cf(11), color: const Color(0xFF5B7A99))),
+                      fontSize: _cf(11), color: V469Style.arcBody)),
             ),
           ],
         ),
@@ -2209,7 +2209,7 @@ return true;
                     child: Text('独立温度：帮想${g.suggest.toStringAsFixed(1)}｜草稿${g.draft.toStringAsFixed(1)}（本tab独立，勾选后AI用这两组温度）',
                         style: TextStyle(
                             fontSize: _cf(10),
-                            color: const Color(0xFF5B7A99))),
+                            color: V469Style.arcBody)),
                   ),
                 ],
               ),
@@ -2347,7 +2347,7 @@ return true;
         Expanded(
           child: Text('文言文概述（勾=浅近文言省上下文，不勾=通俗白话）',
               style: TextStyle(
-                  fontSize: _cf(11), color: const Color(0xFF5B7A99))),
+                  fontSize: _cf(11), color: V469Style.arcBody)),
         ),
       ],
     );
@@ -2521,7 +2521,7 @@ return true;
                 text: _brief(arc.summary, 250),
                 fontSize: _cf(11.5),
                 height: 1.4,
-                baseColor: const Color(0xFF5B7A99),
+                baseColor: V469Style.arcBody,
                 variant: 'arc',
               ),
             )
@@ -2537,7 +2537,7 @@ return true;
                 text: overview.isEmpty ? '（无概述）' : overview,
                 fontSize: _cf(11.5),
                 height: 1.4,
-                baseColor: const Color(0xFF5B7A99),
+                baseColor: V469Style.arcBody,
                 variant: 'arc',
               ),
             ),
@@ -2657,7 +2657,7 @@ return true;
                       text: arc.summary,
                       fontSize: _cf(11),
                       height: 1.4,
-                      baseColor: const Color(0xFF5B7A99),
+                      baseColor: V469Style.arcBody,
                       variant: 'arc',
                     ),
                   ),
@@ -2702,7 +2702,7 @@ return true;
                 text: overview.isEmpty ? '（无概述）' : overview,
                 fontSize: _cf(11),
                 height: 1.4,
-                baseColor: const Color(0xFF5B7A99),
+                baseColor: V469Style.arcBody,
                 variant: 'arc',
               ),
               const SizedBox(height: 4),
@@ -2967,7 +2967,7 @@ return true;
                     text: _brief(arc.summary, 400),
                     fontSize: _cf(11),
                     height: 1.4,
-                    baseColor: const Color(0xFF5B7A99),
+                    baseColor: V469Style.arcBody,
                     variant: 'arc',
                   ),
                 ),

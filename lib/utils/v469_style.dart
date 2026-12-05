@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
+import '../utils/v469_style.dart';
 
 /// v469视觉体系（照抄v318/v469的生成结果渲染样式）
 /// 字段级图标+颜色映射、镜头类型8色、徽章样式统一从此处取
@@ -39,6 +40,9 @@ class V469Style {
   /// v1713：阅读器夜间字色偏金黄（TA 20:31——原灰暗）
   static Color get readerText =>
       _night ? const Color(0xFFE3C88A) : const Color(0xFF000000);
+  /// v1716：弧线卡正文的蓝灰字夜间提亮（TA 22:53续写页截图）；白天原值
+  static Color get arcBody =>
+      _night ? const Color(0xFFA3C7EA) : V469Style.arcBody;
   static Color get bodyText =>
       _night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A);
   static Color get dimText =>
