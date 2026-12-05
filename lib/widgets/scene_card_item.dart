@@ -133,12 +133,27 @@ class _SceneCardItemState extends State<SceneCardItem> {
               ),
               const SizedBox(width: 6),
               Expanded(
-                child: Text(
-                  scene.name,
-                  style: TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: V469Style.textMain,
+                child: Text.rich(
+                  TextSpan(
+                    text: scene.name,
+                    style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: V469Style.textMain,
+                    ),
+                    children: [
+                      // v1707：场景拍类随标题显示（TA 13:34——弧线卡独立拍子链行废除，
+                      // 括号标注在场景标题上即拍子链）
+                      if (scene.arcBeatClass.isNotEmpty)
+                        TextSpan(
+                          text: '（${scene.arcBeatClass}）',
+                          style: TextStyle(
+                            fontSize: 11.5,
+                            fontWeight: FontWeight.w600,
+                            color: V469Style.accent,
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),

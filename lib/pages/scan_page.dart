@@ -800,40 +800,6 @@ const SizedBox(height: 8),
                                           ],
                                         );
                                       }),
-                                      // v1703：场景拍子链——场景=弧线的大拍子
-                                      // （名（拍类）→连线，弧线级编排手法一眼可见）
-                                      Builder(builder: (_) {
-                                        final sf = (arc.sceneFrom ?? 0) as int;
-                                        final st = (arc.sceneTo ?? 0) as int;
-                                        List<Scene> sc = const [];
-                                        if (sf >= 1 &&
-                                            st >= sf &&
-                                            st <= state.globalScenes.length) {
-                                          sc = state.globalScenes
-                                              .sublist(sf - 1, st);
-                                        }
-                                        final chain = sc
-                                            .where((s) =>
-                                                s.arcBeatClass.isNotEmpty)
-                                            .map((s) =>
-                                                '${s.name}（${s.arcBeatClass}）')
-                                            .join(' → ');
-                                        if (chain.isEmpty) {
-                                          return const SizedBox.shrink();
-                                        }
-                                        return Padding(
-                                          padding: const EdgeInsets.only(
-                                              bottom: 8),
-                                          child: Text(
-                                            '场景拍子链：$chain',
-                                            style: TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w600,
-                                              color: V469Style.accent,
-                                            ),
-                                          ),
-                                        );
-                                      }),
                                       if (arc.closureEvent != null &&
                                           arc.closureEvent!.isNotEmpty) ...[
                                         Text(
