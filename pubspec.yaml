@@ -1,7 +1,7 @@
 name: novel_analyzer
 description: "网文拆解器 - Flutter版"
 publish_to: 'none'
-version: 1.0.1727+1727
+version: 1.0.1728+1728
 
 environment:
   sdk: ^3.13.0
@@ -37,6 +37,10 @@ flutter:
     - family: WenKai
       fonts:
         - asset: assets/fonts/wenkai.ttf
+    # v1728：霞鹜臻楷=文楷官方加黑版（OFL），GB2312+UI文案子集
+    - family: WenKaiBold
+      fonts:
+        - asset: assets/fonts/zhenkai.ttf
     - family: KaiShu
       fonts:
         - asset: assets/fonts/kai.ttf
