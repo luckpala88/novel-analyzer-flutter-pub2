@@ -1,7 +1,7 @@
 name: novel_analyzer
 description: "网文拆解器 - Flutter版"
 publish_to: 'none'
-version: 1.0.1719+1719
+version: 1.0.1720+1720
 
 environment:
   sdk: ^3.13.0
@@ -55,3 +55,10 @@ flutter:
     - family: MaShanZheng
       fonts:
         - asset: assets/fonts/mashanzheng.ttf
+    # v1720：阅读向免费字体（GB2312+标点子集，霞鹜文楷OFL/思源宋体OFL/MiSans小米免费商用）
+    - family: MiSans
+      fonts:
+        - asset: assets/fonts/misans.ttf
+    - family: SourceHanSerif
+      fonts:
+        - asset: assets/fonts/shsong.otf

@@ -1007,9 +1007,12 @@ class _HomePageState extends State<HomePage>
   }
 
   // ===== v1719：界面字体选择（复用画图调字打包字体，零体积成本） =====
+  // v1720：内置阅读向免费字体MiSans/思源宋体；文楷子集升级为GB2312全量（7741字，旧Lite仅3835字）
   static const _kUiFontOptions = <(String, String)>[
     ('', '系统默认（黑体）'),
-    ('WenKai', '文楷'),
+    ('MiSans', 'MiSans黑体（方正脸·阅读推荐）'),
+    ('WenKai', '霞鹜文楷（阅读推荐）'),
+    ('SourceHanSerif', '思源宋体（正文衬线）'),
     ('KaiShu', '楷书'),
     ('QiuHong', '秋鸿楷'),
     ('YouRan', '悠然'),
@@ -1032,7 +1035,7 @@ class _HomePageState extends State<HomePage>
             const Padding(
               padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
               child: Text(
-                '界面字体（行书/草书类连笔多，不适合长时间阅读正文）',
+                '内置字体：霞鹜文楷/思源宋体（OFL开源）· MiSans（小米免费商用）· 楷书行草为画图调字同款；行书/草书类连笔多不适合正文阅读',
                 style: TextStyle(fontSize: 12, color: Colors.grey),
               ),
             ),
@@ -1358,8 +1361,8 @@ class _HomePageState extends State<HomePage>
   }
 
   // ===== 检查更新 =====
-  static const int _appVersion = 1719;
-  static const String _appVersionStr = '1719'; // v1378：显示版（与APK文件名一致，b后缀进显示）
+  static const int _appVersion = 1720;
+  static const String _appVersionStr = '1720'; // v1378：显示版（与APK文件名一致，b后缀进显示）
   // v497：token占位符——私有仓存占位符，镜像仓Actions编译时用secret注入
   // （公开镜像源码零token；APK下载仍走私有仓Release）
   static const String _updateToken = '__UPD_TOKEN_OLD__';
