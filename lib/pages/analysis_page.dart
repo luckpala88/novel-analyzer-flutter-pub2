@@ -821,7 +821,7 @@ class _AnalysisPageState extends State<AnalysisPage>
                         children: [
                           Expanded(
                             child: Text(
-                              '📝 弧线概述（详细）',
+                              '📝 弧线概述', // v1723：去掉（详细）后缀（TA 13:19）
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w700,
