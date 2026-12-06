@@ -541,7 +541,12 @@ class FieldColoredText extends StatelessWidget {
     }
     return RichText(
       textScaler: MediaQuery.textScalerOf(context),
-      text: TextSpan(children: spans),
+      // v1721：RichText不继承主题字体——界面字体选择后卡片正文仍回落Noto（TA实测实证），
+      // 父span显式接uiFont（子span未设fontFamily则全部继承）
+      text: TextSpan(
+        style: TextStyle(fontFamily: V469Style.uiFont),
+        children: spans,
+      ),
     );
   }
 
