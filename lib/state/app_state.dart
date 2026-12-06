@@ -15,6 +15,7 @@ import '../models/chat_session.dart'; // v833
 import '../utils/json_repair.dart';
 import '../utils/prompt_builder.dart';
 import '../utils/text_cleaner.dart';
+import '../utils/v469_style.dart'; // v1719：界面字体override同步
 import '../models/world_book.dart';
 import '../models/writing.dart';
 import '../models/preset.dart';
@@ -262,6 +263,7 @@ class AppState extends ChangeNotifier {
   // 关=原文直送。AI产出入库净化恒开（另一层兜底，不受此开关控）
   bool sanitizeEnabled = true;
   bool nightMode = false; // v1549：夜间模式（全局存储，根watch切ThemeMode）
+  String uiFont = ''; // v1719：界面字体（''=系统默认；复用画图打包字体族）
   String sanitizePairsText = ''; // 每行"敏感词=替换词"；空=用TextCleaner.defaultPairsText
   bool jitterEnabled = true; // v1333：句内标点微空格扰动（每次请求token序列随机，分类器漂移+判重失效）
 
@@ -277,6 +279,14 @@ class AppState extends ChangeNotifier {
       systemNavigationBarIconBrightness:
           v ? Brightness.light : Brightness.dark,
     ));
+    notifyListeners();
+  }
+
+  /// v1719：界面字体切换（全局存储；根listener重建主题+V469Style.override生效）
+  void setUiFont(String v) {
+    uiFont = v;
+    storage.writeGlobal('ui_font', v);
+    V469Style.setUiFontOverride(v);
     notifyListeners();
   }
 
@@ -1530,6 +1540,9 @@ class AppState extends ChangeNotifier {
     final se = storage.readGlobal('sanitize_enabled');
     sanitizeEnabled = se != '0';
     nightMode = storage.readGlobal('night_mode_flag') == '1';
+    // v1719：界面字体启动即应用（夜间模式同款链路）
+    uiFont = storage.readGlobal('ui_font') ?? '';
+    V469Style.setUiFontOverride(uiFont);
     final sp = storage.readGlobal('sanitize_pairs');
     if (sp != null) sanitizePairsText = sp;
     TextCleaner.updateFromText(

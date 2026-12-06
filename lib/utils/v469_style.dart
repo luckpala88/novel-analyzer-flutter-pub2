@@ -8,8 +8,12 @@ import '../utils/v469_style.dart';
 class V469Style {
   // ── 字体（v200统一入口：所有字体显式指定，不赌Theme继承链）──
   // Windows默认Segoe UI中文fallback宋体；Android默认Noto已是理想黑体不动
-  static String? get uiFont =>
-      Platform.isWindows ? 'Microsoft YaHei' : null;
+  // v1719：界面字体可选（复用画图调字打包字体——Android原生Noto偏瘦长，TA裁决设置里加选择器）
+  static String _uiFontOverride = ''; // ''=跟随平台默认
+  static void setUiFontOverride(String v) => _uiFontOverride = v;
+  static String? get uiFont => _uiFontOverride.isNotEmpty
+      ? _uiFontOverride
+      : (Platform.isWindows ? 'Microsoft YaHei' : null);
   // 终端/日志等宽：Win用Consolas但必须给中文fallback雅黑
   //（纯monospace中文回落宋体=面板里两种字体的元凶）；Android保持monospace
   static String get monoFont =>

@@ -757,6 +757,22 @@ class _HomePageState extends State<HomePage>
                 child: ListView(
                   padding: const EdgeInsets.all(16),
                   children: [
+                    // v1719：界面字体（复用画图调字打包字体，零体积成本）
+                    Text(
+                      '界面',
+                      style: Theme.of(context).textTheme.titleMedium,
+                    ),
+                    const SizedBox(height: 8),
+                    Card(
+                      child: ListTile(
+                        leading: const Icon(Icons.font_download),
+                        title: const Text('界面字体'),
+                        subtitle: Text(
+                            '${_kUiFontLabel(state.uiFont)}（重启保留，选中即全局生效）'),
+                        onTap: () => _pickUiFont(ctx, state),
+                      ),
+                    ),
+                    const Divider(height: 32),
                     // 预设
                     Text(
                       'API预设',
@@ -988,6 +1004,62 @@ class _HomePageState extends State<HomePage>
     final status = config.effectiveApiKey.isEmpty ? '未设置' : '已设置';
     final fallback = isFallback ? ' · 使用主页API' : '';
     return '$provider · ${config.effectiveModel} · $status$fallback';
+  }
+
+  // ===== v1719：界面字体选择（复用画图调字打包字体，零体积成本） =====
+  static const _kUiFontOptions = <(String, String)>[
+    ('', '系统默认（黑体）'),
+    ('WenKai', '文楷'),
+    ('KaiShu', '楷书'),
+    ('QiuHong', '秋鸿楷'),
+    ('YouRan', '悠然'),
+    ('XingShu', '行书'),
+    ('CaoShu', '草书'),
+    ('MaShanZheng', '马善政'),
+  ];
+
+  static String _kUiFontLabel(String v) => _kUiFontOptions
+      .firstWhere((o) => o.$1 == v, orElse: () => ('', '系统默认（黑体）'))
+      .$2;
+
+  Future<void> _pickUiFont(BuildContext context, AppState state) {
+    return showModalBottomSheet(
+      context: context,
+      builder: (ctx) => SafeArea(
+        child: ListView(
+          shrinkWrap: true,
+          children: [
+            const Padding(
+              padding: EdgeInsets.fromLTRB(16, 12, 16, 4),
+              child: Text(
+                '界面字体（行书/草书类连笔多，不适合长时间阅读正文）',
+                style: TextStyle(fontSize: 12, color: Colors.grey),
+              ),
+            ),
+            for (final (v, label) in _kUiFontOptions)
+              ListTile(
+                dense: true,
+                title: Text(
+                  label,
+                  style: TextStyle(
+                      fontSize: 17, fontFamily: v.isEmpty ? null : v),
+                ),
+                subtitle: Text(
+                  '山高路远 看世界 0123',
+                  style: TextStyle(fontFamily: v.isEmpty ? null : v),
+                ),
+                trailing: state.uiFont == v
+                    ? const Icon(Icons.check, color: Color(0xFF8B6914))
+                    : null,
+                onTap: () {
+                  state.setUiFont(v);
+                  Navigator.pop(ctx);
+                },
+              ),
+          ],
+        ),
+      ),
+    );
   }
 
   // ===== v982：API预设JSON导出/导入 =====
@@ -1286,8 +1358,8 @@ class _HomePageState extends State<HomePage>
   }
 
   // ===== 检查更新 =====
-  static const int _appVersion = 1718;
-  static const String _appVersionStr = '1718'; // v1378：显示版（与APK文件名一致，b后缀进显示）
+  static const int _appVersion = 1719;
+  static const String _appVersionStr = '1719'; // v1378：显示版（与APK文件名一致，b后缀进显示）
   // v497：token占位符——私有仓存占位符，镜像仓Actions编译时用secret注入
   // （公开镜像源码零token；APK下载仍走私有仓Release）
   static const String _updateToken = '__UPD_TOKEN_OLD__';
