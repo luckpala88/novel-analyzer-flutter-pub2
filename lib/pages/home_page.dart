@@ -1012,6 +1012,7 @@ class _HomePageState extends State<HomePage>
     ('', '系统默认（黑体）'),
     ('MiSans', 'MiSans黑体（方正脸·阅读推荐）'),
     ('WenKai', '霞鹜文楷（阅读推荐）'),
+    ('WenKaiScreen', '文楷屏幕阅读版（中等黑）'), // v1729
     ('WenKaiBold', '霞鹜臻楷（文楷加黑）'), // v1728
     ('SourceHanSerif', '思源宋体（正文衬线）'),
     ('KaiShu', '楷书'),
@@ -1362,8 +1363,8 @@ class _HomePageState extends State<HomePage>
   }
 
   // ===== 检查更新 =====
-  static const int _appVersion = 1728;
-  static const String _appVersionStr = '1728'; // v1378：显示版（与APK文件名一致，b后缀进显示）
+  static const int _appVersion = 1729;
+  static const String _appVersionStr = '1729'; // v1378：显示版（与APK文件名一致，b后缀进显示）
   // v497：token占位符——私有仓存占位符，镜像仓Actions编译时用secret注入
   // （公开镜像源码零token；APK下载仍走私有仓Release）
   static const String _updateToken = '__UPD_TOKEN_OLD__';
