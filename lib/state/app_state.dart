@@ -264,7 +264,6 @@ class AppState extends ChangeNotifier {
   bool sanitizeEnabled = true;
   bool nightMode = false; // v1549：夜间模式（全局存储，根watch切ThemeMode）
   String uiFont = ''; // v1719：界面字体（''=系统默认；复用画图打包字体族）
-  double textContrast = 0; // v1730：文字对比度0~1（白天加深/夜间加亮，0=现状）
   String sanitizePairsText = ''; // 每行"敏感词=替换词"；空=用TextCleaner.defaultPairsText
   bool jitterEnabled = true; // v1333：句内标点微空格扰动（每次请求token序列随机，分类器漂移+判重失效）
 
@@ -288,14 +287,6 @@ class AppState extends ChangeNotifier {
     uiFont = v;
     storage.writeGlobal('ui_font', v);
     V469Style.setUiFontOverride(v);
-    notifyListeners();
-  }
-
-  /// v1730：文字对比度（白天加深/夜间加亮，0=现状）
-  void setTextContrast(double v) {
-    textContrast = v;
-    storage.writeGlobal('text_contrast', v.toStringAsFixed(2));
-    V469Style.setContrast(v);
     notifyListeners();
   }
 
@@ -1551,7 +1542,6 @@ class AppState extends ChangeNotifier {
     nightMode = storage.readGlobal('night_mode_flag') == '1';
     // v1719：界面字体启动即应用（夜间模式同款链路）
     uiFont = storage.readGlobal('ui_font') ?? '';
-    textContrast = double.tryParse(storage.readGlobal('text_contrast') ?? '') ?? 0; // v1730
     V469Style.setUiFontOverride(uiFont);
     final sp = storage.readGlobal('sanitize_pairs');
     if (sp != null) sanitizePairsText = sp;

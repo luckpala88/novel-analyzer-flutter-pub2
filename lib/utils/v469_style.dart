@@ -40,37 +40,26 @@ class V469Style {
   static void setNight(bool v) => _night = v;
   /// v1581：夜间开关公开（页面局部控件如TabBar按此切色）
   static bool get isNight => _night;
-  /// v1730：文字对比度滑块（TA 20:41——白天加深/夜间加亮；0=现状不动）
-  static double _contrast = 0;
-  static void setContrast(double v) => _contrast = v.clamp(0.0, 1.0);
-  static double get contrast => _contrast;
-  static Color _adj(Color c) {
-    if (_contrast <= 0) return c;
-    return _night
-        ? (Color.lerp(c, const Color(0xFFFFFFFF), _contrast * 0.7) ?? c)
-        : (Color.lerp(c, const Color(0xFF000000), _contrast * 0.85) ?? c);
-  }
   /// v1712：夜间可读性——正文/字段值灰字夜间改亮暖白（白天原值不变）
   /// v1713：阅读器夜间字色偏金黄（TA 20:31——原灰暗）
   static Color get readerText =>
-      _adj(_night ? const Color(0xFFE3C88A) : const Color(0xFF000000));
+      _night ? const Color(0xFFE3C88A) : const Color(0xFF000000);
   /// v1716：弧线卡正文的蓝灰字夜间提亮（TA 22:53续写页截图）；白天原值
   static Color get arcBody =>
-      _adj(_night ? const Color(0xFFA3C7EA) : V469Style.arcBody);
+      _night ? const Color(0xFFA3C7EA) : V469Style.arcBody;
   static Color get bodyText =>
-      _adj(_night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A));
+      _night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A);
   static Color get dimText =>
-      _adj(_night ? const Color(0xFFCFC5B4) : const Color(0xFF334155)); // v1717白天加深一档（TA 22:59）
+      _night ? const Color(0xFFCFC5B4) : const Color(0xFF334155); // v1717白天加深一档（TA 22:59）
   /// 字段标签色夜间提亮（向白混50%，白天原值）
   static Color brighten(Color day) =>
-      // v1730：对比度滑块——夜间在提亮基础上再加亮，白天往黑压
-      _adj(_night ? (Color.lerp(day, const Color(0xFFFFFFFF), 0.5) ?? day) : day);
+      _night ? (Color.lerp(day, const Color(0xFFFFFFFF), 0.5) ?? day) : day;
   static Color get textMain =>
-      _adj(_night ? const Color(0xFFCFC3AE) : const Color(0xFF000000));
+      _night ? const Color(0xFFCFC3AE) : const Color(0xFF000000);
   static Color get textSec =>
-      _adj(_night ? const Color(0xFFCFC3AE) : const Color(0xFF000000));
+      _night ? const Color(0xFFCFC3AE) : const Color(0xFF000000);
   static Color get textMuted =>
-      _adj(_night ? const Color(0xFFA6977F) : const Color(0xFF9A8B80));
+      _night ? const Color(0xFFA6977F) : const Color(0xFF9A8B80);
   static Color get border =>
       _night ? const Color(0xFF3A342B) : const Color(0xFFE8E0D5); // v1554
   // v1566：聊天页背景恢复原版（白天FAF6EE/F3E9D4，夜间=全APP统一黑棕系）
@@ -110,7 +99,7 @@ class V469Style {
   static Color get shotBadgeBg =>
       _night ? const Color(0xFF3C352C) : const Color(0xFFE2E8F0);
   static Color get shotBadgeFg =>
-      _adj(_night ? const Color(0xFFD8CEBD) : const Color(0xFF0F172A));
+      _night ? const Color(0xFFD8CEBD) : const Color(0xFF0F172A);
 
   /// 镜头类型色（v469 shTypeColors，8类+默认）
   static Color shotTypeColor(String? type) {

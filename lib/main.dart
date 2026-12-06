@@ -51,7 +51,6 @@ class _NovelAnalyzerAppState extends State<NovelAnalyzerApp> {
   void initState() {
     super.initState();
     AppState.instance.addListener(_onAppState);
-    V469Style.setContrast(AppState.instance.textContrast); // v1730：启动即生效
   }
 
   @override
@@ -63,7 +62,6 @@ class _NovelAnalyzerAppState extends State<NovelAnalyzerApp> {
   void _onAppState() {
     V469Style.setNight(AppState.instance.nightMode); // v1550b：内容渲染层文字色跟随
     V469Style.setUiFontOverride(AppState.instance.uiFont); // v1719：界面字体跟随
-    V469Style.setContrast(AppState.instance.textContrast); // v1730
     if (mounted) setState(() {});
   }
 

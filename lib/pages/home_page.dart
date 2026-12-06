@@ -772,13 +772,6 @@ class _HomePageState extends State<HomePage>
                         onTap: () => _pickUiFont(ctx, state),
                       ),
                     ),
-                    // v1730：文字对比度滑块（TA 20:41——白天加深/夜间加亮）
-                    Card(
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 12),
-                        child: _ContrastSlider(initial: state.textContrast),
-                      ),
-                    ),
                     const Divider(height: 32),
                     // 预设
                     Text(
@@ -1370,8 +1363,8 @@ class _HomePageState extends State<HomePage>
   }
 
   // ===== 检查更新 =====
-  static const int _appVersion = 1730;
-  static const String _appVersionStr = '1730'; // v1378：显示版（与APK文件名一致，b后缀进显示）
+  static const int _appVersion = 1729;
+  static const String _appVersionStr = '1729'; // v1378：显示版（与APK文件名一致，b后缀进显示）
   // v497：token占位符——私有仓存占位符，镜像仓Actions编译时用secret注入
   // （公开镜像源码零token；APK下载仍走私有仓Release）
   static const String _updateToken = '__UPD_TOKEN_OLD__';
@@ -1944,52 +1937,5 @@ del /q update.bat
     state.presets.removeWhere((p) => p.name == preset.name);
     await state.savePresets();
     return true;
-  }
-}
-
-/// v1730：文字对比度滑块——拖动只更新本地，松手落盘触发全局重建（防整页逐帧重建）
-class _ContrastSlider extends StatefulWidget {
-  final double initial;
-  const _ContrastSlider({required this.initial});
-  @override
-  State<_ContrastSlider> createState() => _ContrastSliderState();
-}
-
-class _ContrastSliderState extends State<_ContrastSlider> {
-  late double _v = widget.initial;
-  @override
-  Widget build(BuildContext context) {
-    final pct = (_v * 100).round();
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        const SizedBox(height: 6),
-        Row(
-          children: [
-            const Icon(Icons.contrast),
-            const SizedBox(width: 12),
-            const Expanded(
-              child: Text('文字对比度',
-                  style: TextStyle(fontWeight: FontWeight.w600)),
-            ),
-            Text('$pct%', style: const TextStyle(fontSize: 12)),
-          ],
-        ),
-        Slider(
-          value: _v,
-          min: 0,
-          max: 1,
-          divisions: 20,
-          label: '$pct%',
-          onChanged: (v) => setState(() => _v = v),
-          onChangeEnd: (v) => AppState.instance.setTextContrast(v),
-        ),
-        const Text(
-          '0% = 现状。往右：白天模式文字更黑，夜间模式文字更亮（同一滑块管两侧）。',
-          style: TextStyle(fontSize: 11),
-        ),
-        const SizedBox(height: 4),
-      ],
-    );
   }
 }
