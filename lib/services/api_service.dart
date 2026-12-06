@@ -265,8 +265,13 @@ class ApiService {
   }) async {
     AppState.instance.aiInflight.value++;
     try {
+      // v1727：全局行文纪律（TA 16:12——不只题目，各处行文都禁为省字数自造缩略词）
+      // 统一在总入口追加，不用逐个prompt改；JSON键名/指定格式标记不受影响
+      final proseRule = '\n\n【行文纪律（全局，v1727）】所有中文输出用常用词写通顺的话，'
+          '禁止为了减少字数自造非常用的缩略词或四字压缩拼接（如"奇遇验真"）——'
+          '宁可多写几个字，也要让读者一遍读懂；JSON键名与题目要求的固定格式标记不受此限。';
       return await _callApi(
-        systemPrompt: systemPrompt,
+        systemPrompt: systemPrompt.isEmpty ? systemPrompt : '$systemPrompt$proseRule',
         userPrompt: userPrompt,
         apiConfig: apiConfig,
         onChunk: onChunk,
