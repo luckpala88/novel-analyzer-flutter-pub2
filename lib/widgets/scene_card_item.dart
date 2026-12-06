@@ -169,45 +169,11 @@ class _SceneCardItemState extends State<SceneCardItem> {
                 ),
                 const SizedBox(width: 2),
               ],
+              // v1722：切片/分镜徽章挪底部行（TA 13:09——标题行腾宽给标题+括号一行显示）
               if (trailing != null) ...[
                 trailing!,
                 const SizedBox(width: 2),
-              ] else if (onView != null) ...[
-                GestureDetector(
-                  onTap: onView,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 5),
-                    child: Text(
-                      scene.text.isNotEmpty ? '切片' : '切片(无)',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: scene.text.isNotEmpty
-                            ? V469Style.accent
-                            : V469Style.textMuted,
-                      ),
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 2),
               ],
-              // v1691：分镜徽章点击入口删除（弹层只是分镜内容拷贝，看分镜去分镜页）
-              // v1692：纯状态徽章（用户裁决15:36——未拆=灰「未拆」，已拆=绿「N分镜」，均不可点）
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: hasShots
-                      ? Colors.green.withOpacity(0.12)
-                      : Colors.grey.withOpacity(0.15),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  hasShots ? '${scene.shots.length}分镜' : '未拆',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: hasShots ? Colors.green.shade700 : Colors.grey,
-                  ),
-                ),
-              ),
             ],
           ),
           // 行2：概述（v1673默认折叠——点场景名行展开；v1028 contentKey精确回位）
@@ -285,6 +251,51 @@ class _SceneCardItemState extends State<SceneCardItem> {
                     fontSize: 10, color: V469Style.textMuted),
               ),
               const Spacer(),
+              // v1722：切片胶囊+分镜徽章挪到底部行（标题行腾宽）；分镜数字号9缩小
+              if (onView != null)
+                GestureDetector(
+                  onTap: onView,
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: scene.text.isNotEmpty
+                          ? V469Style.accent.withOpacity(0.12)
+                          : Colors.grey.withOpacity(0.15),
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Text(
+                      scene.text.isNotEmpty ? '切片' : '切片(无)',
+                      style: TextStyle(
+                        fontSize: 9,
+                        color: scene.text.isNotEmpty
+                            ? V469Style.accent
+                            : V469Style.textMuted,
+                      ),
+                    ),
+                  ),
+                ),
+              const SizedBox(width: 4),
+              // v1691：分镜徽章点击入口删除（弹层只是分镜内容拷贝，看分镜去分镜页）
+              // v1692：纯状态徽章（未拆=灰「未拆」，已拆=绿「N分镜」，均不可点）
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 5, vertical: 1.5),
+                decoration: BoxDecoration(
+                  color: hasShots
+                      ? Colors.green.withOpacity(0.12)
+                      : Colors.grey.withOpacity(0.15),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  hasShots ? '${scene.shots.length}分镜' : '未拆',
+                  style: TextStyle(
+                    fontSize: 9,
+                    color: hasShots ? Colors.green.shade700 : Colors.grey,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
               // v901：交手回合分析（拆分镜后可用，v1218原"编排"）
               if (onAnalyzeChoreo != null && hasShots)
                 GestureDetector(
