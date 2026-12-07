@@ -380,7 +380,8 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                             ? 'continue_scan'
                             : 'scan_now',
                         height: 40,
-                        enabled: !state.sceneStreamBusy && !state.groupingBusy && state.chapters.isNotEmpty, // v1679：分组进行中也禁（防并发冲突），进度条仍只响扫描
+                        // v1734：弧线分组进行中不再禁（TA 17:20——分组时增量扫描要能按；分组已拍快照互不干扰），扫描中仍禁
+                        enabled: !state.sceneStreamBusy && state.chapters.isNotEmpty, // 进度条仍只响扫描
                         child: Text(
                           // v651：标签与实际续扫起点一致——字符级锚点有效时
                           // 续扫自锚点章半章起（不+1），此前固定scannedUpTo+1
@@ -720,7 +721,7 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
 
   /// v819：单场景概述重生成（切片重喂，边界/弧线/分组全不动）
   Future<void> _regenSceneSummary(AppState state, int index) async {
-    if (state.sceneStreamBusy || state.groupingBusy) return; // v1679：分组中也禁（防分组读场景时概述被改）
+    if (state.sceneStreamBusy) return; // v1734：分组中可扫（分组只读快照），扫描中仍防重入
     _addLog('↻ 场景${index + 1}概述重生成中…');
     await regenSceneSummary(state: state, index: index, log: _addLog);
     if (mounted) setState(() {});
