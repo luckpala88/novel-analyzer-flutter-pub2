@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../widgets/ledger_dialog.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 import '../widgets/v_scroll_bar.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
@@ -212,7 +213,9 @@ class _AnalysisPageState extends State<AnalysisPage>
     );
   }
 
-  Future<void> _iterateBible(AppState state, {required bool rebuild}) async {
+Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope.run('analysis', () => _iterateBibleZoned(state, rebuild: rebuild)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _iterateBibleZoned(AppState state, {required bool rebuild}) async {
     if (_bibleRunning) return;
     final wb = state.worldBook;
     if (wb == null) {
@@ -2164,12 +2167,9 @@ class _AnalysisPageState extends State<AnalysisPage>
   }
 
   /// 就地拆解单个场景的分镜（v468 analyzeSingleScene）
-  Future<bool> _analyzeSceneShots(
-    AppState state,
-    String arcKey,
-    int sceneIdx, {
-    bool batch = false,
-  }) async {
+Future<bool> _analyzeSceneShots( AppState state, String arcKey, int sceneIdx, { bool batch = false, }) => TaskScope.run('analysis', () => _analyzeSceneShotsZoned(state, arcKey, sceneIdx, batch: batch)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<bool> _analyzeSceneShotsZoned(     AppState state,     String arcKey,     int sceneIdx, {     bool batch = false,   }) async {
     final arcNum = int.tryParse(arcKey) ?? 0;
     final arc = state.completedArcs
         .where((a) => a.number == arcNum)
@@ -2502,11 +2502,9 @@ class _AnalysisPageState extends State<AnalysisPage>
 
   /// 批量拆分镜（increment=true只拆未拆场景；false=全部重拆）
   /// [onlyArcNumber] 限定只拆这条弧线（场景页单弧线"去拆解分镜"入口）；null=全书批量
-  Future<void> _batchAnalyzeShots(
-    AppState state,
-    bool clearExisting, {
-    int? onlyArcNumber,
-  }) async {
+Future<void> _batchAnalyzeShots( AppState state, bool clearExisting, { int? onlyArcNumber, }) => TaskScope.run('analysis', () => _batchAnalyzeShotsZoned(state, clearExisting, onlyArcNumber: onlyArcNumber)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _batchAnalyzeShotsZoned(     AppState state,     bool clearExisting, {     int? onlyArcNumber,   }) async {
     // v526b：只收集已闭合弧线——遇到未闭合弧线停止收集并提示（未闭合弧线
     // 后续还会续场景，拆了白拆；用户裁决：停止+提示该弧线不完整）
     final arcs = state.allArcs;

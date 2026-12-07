@@ -8,6 +8,7 @@ import 'package:http/io_client.dart';
 
 import '../models/api_config.dart';
 import '../utils/shield_text.dart';
+import '../utils/task_scope.dart'; // v1732：busy/abort/client按任务来源隔离
 
 /// API调用结果
 class ApiResult {
@@ -96,14 +97,19 @@ class ApiService {
   // v224：用户主动终止回调——终端abort按钮触发，通知所有页面的
   // 批量循环任务（扫描/拆解/生成）停止。此前abort只断当前请求，
   // v213的call()入口自清_aborted让下一请求照发=循环停不下来
-  void Function()? onUserAbort;
+  void Function(String scope)? onUserAbort; // v1732：带来源（只停本页循环）
   // v1581：擎天请求收尾自动查余额回调（AppState注入：变动才落盘+notifyListeners刷新胶囊）
   void Function(String apiKey, double remaining)? onQingtianBalance;
-  bool _busy = false; // 全局忙锁：同时只允许一个生成任务（禁止并行，数据安全）
+  // v1732：全局忙锁废除——TA裁决允许多页面同时跑任务（唯一限制=不能切书目）。
+  // 同一来源（页面）内仍互斥（防同页双击重入/乱序写盘），不同来源互不阻塞。
+  // busy/abort/底层client/看门狗代际全部按来源隔离（TaskScope.current）。
+  final Map<String, int> _inflight = {}; // 来源→在途请求数
+  bool get isBusy => _inflight.values.any((n) => n > 0);
   // v1242用户裁决：call内换模型重试废除+对应开关删除——看门狗断开保留，
   // 失败交上层任务级重试接力（等60秒躲冷却重发）
-  bool _noFirstByteFired = false; // 看门狗已触发（首字超时零内容chunk强制断连）
-  int _clientGen = 0; // 客户端代际：看门狗防误伤后续请求的新连接
+  final Set<String> _noFirstByteScopes = {}; // 看门狗已触发（首字超时零内容chunk强制断连），按来源
+  final Map<String, int> _gens = {}; // 客户端代际（按来源）：看门狗防误伤后续请求的新连接
+  int _gen(String sc) => _gens[sc] ?? 0;
 
   // ===== 滑动窗口限流（中转站RPM限制）=====
   final List<DateTime> _recentCalls = [];
@@ -133,12 +139,13 @@ class ApiService {
   Future<void> _rpmGuard() async {
     if (rpmLimit <= 0) return;
     var waitMs = _rpmWaitMs();
-    while (waitMs > 0 && !_aborted) {
+    final sc = TaskScope.current; // v1732：限流等待只看本来源的终止
+    while (waitMs > 0 && !_abortedScopes.contains(sc)) {
       final sec = (waitMs / 1000).ceil();
       _log('⏳ 限流等待：本分钟已 $_rpmUsed/$rpmLimit 次请求，${sec}秒后自动发送...');
       // 分段睡（每秒检查abort）
       final sleepEnd = DateTime.now().add(Duration(milliseconds: waitMs));
-      while (DateTime.now().isBefore(sleepEnd) && !_aborted) {
+      while (DateTime.now().isBefore(sleepEnd) && !_abortedScopes.contains(sc)) {
         await Future.delayed(const Duration(milliseconds: 500));
       }
       waitMs = _rpmWaitMs();
@@ -147,45 +154,47 @@ class ApiService {
   }
 
   /// 全局忙锁状态（页面启动任务前检查，给即时提示）
-  bool get isBusy => _busy;
-  IOClient? _activeClient;
-  dart_io.HttpClient? _activeInner; // 底层HttpClient引用：abort时force close立即断连
-  bool _aborted = false;
+  final Set<String> _abortedScopes = {}; // 用户终止标记（按来源）
+  final Map<String, IOClient> _clients = {};
+  final Map<String, dart_io.HttpClient> _inners = {}; // 底层HttpClient引用：abort时force close立即断连
 
   /// 中断当前请求
   /// 关键：http包的Client.close()是优雅关闭（等活动请求跑完才断），
   /// 必须拿底层HttpClient做close(force:true)才能立即掐断TCP连接
-  void abort() {
-    _aborted = true;
-    _busy = false; // 终止即释放忙锁
-    onUserAbort?.call(); // v224：通知页面级循环停止
+  void abort() => abortScope(TaskScope.current);
+
+  /// v1732：终止指定来源的任务（终端按钮按当前页传来源；其他页不受影响）
+  void abortScope(String scope) {
+    _abortedScopes.add(scope);
+    _inflight.remove(scope); // 终止即释放该来源的忙锁
+    onUserAbort?.call(scope); // v224：通知页面级循环停止（只通知本来源）
     try {
-      _activeInner?.close(force: true); // 强制断开：await中的请求立即抛ClientException
+      _inners[scope]?.close(force: true); // 强制断开：await中的请求立即抛ClientException
     } catch (_) {}
-    _activeInner = null;
-    _activeClient = null;
+    _inners.remove(scope);
+    _clients.remove(scope);
+    _gens[scope] = _gen(scope) + 1; // 旧看门狗按代际失效
   }
+
+  bool _isAborted(String sc) => _abortedScopes.contains(sc);
 
   /// 新建带强制断连能力的client（所有请求统一走这里）
   IOClient _newClient() {
-    _clientGen++; // 每个新client一代：旧看门狗到期按代际失效（防误关新连接）
+    final sc = TaskScope.current;
+    _gens[sc] = _gen(sc) + 1; // 每个新client一代：旧看门狗到期按代际失效（防误关新连接）
     final inner = dart_io.HttpClient()
       ..connectionTimeout = const Duration(seconds: 60);
     final client = IOClient(inner);
-    _activeInner = inner;
-    _activeClient = client;
+    _inners[sc] = inner;
+    _clients[sc] = client;
     return client;
   }
 
   /// 重置中断状态（新请求前调用）
-  void _resetAbort() {
-    _aborted = false;
-  }
+  void _resetAbort() => _abortedScopes.remove(TaskScope.current);
 
-  /// 公开重置中断状态（新任务开始前调用，清除上次abort残留）
-  void clearAbort() {
-    _aborted = false;
-  }
+  /// 公开重置中断状态（新任务开始前调用，清除上次abort残留）——只清本来源
+  void clearAbort() => _abortedScopes.remove(TaskScope.current);
 
   /// v1221：朱雀AI浓度检测（腾讯EdgeOne Makers @makers/zhuque-text）
   /// 独立POST不走忙锁不占生成通道（查询型请求）；返回null=失败（error为null时看日志）
@@ -246,7 +255,7 @@ class ApiService {
     }
   }
 
-  bool get isAborted => _aborted;
+  bool get isAborted => _isAborted(TaskScope.current);
   void Function(String msg)? onStartGen;
   void Function()? onStopGen;
 
@@ -399,22 +408,24 @@ class ApiService {
     List<Map<String, String>> history = const [], // v1336：多消息伪装
   }) async {
     // 全局忙锁：已有任务在跑→拒绝（禁止并行生成，防止多任务乱序写盘脏数据）
-    if (_busy) {
-      _log('⚠️ 已有生成任务进行中，拒绝并发请求（等当前任务完成或终止后再试）');
+    // v1732：忙锁按来源——同页已有请求在跑才拒绝，其他页面不受影响
+    final scope = TaskScope.current;
+    if ((_inflight[scope] ?? 0) > 0) {
+      _log('⚠️ 本页已有请求进行中，拒绝重入（等当前任务完成或终止后再试）');
       return ApiResult(
         content: '',
         statusCode: 409,
-        error: '已有生成任务进行中，请等待完成或先终止',
+        error: '本页已有请求进行中，请等待完成或先终止',
       );
     }
-    _busy = true;
+    _inflight[scope] = 1;
     // v213：新请求自动清abort残留——busy锁保证同时只有一个任务，
     // 进入这里时_aborted=true必是上次终止的残留（页面忘clearAbort也不复现）
-    _aborted = false;
+    _abortedScopes.remove(scope); // v213：新请求自清本来源abort残留
     // RPM限流守卫（滑动窗口，超限终端显示倒计时等待）
     await _rpmGuard();
-    if (_aborted) {
-      _busy = false;
+    if (_abortedScopes.contains(scope)) {
+      _inflight.remove(scope);
       return ApiResult(content: '', error: '用户中断', statusCode: 0);
     }
     final stopwatch = Stopwatch()..start();
@@ -571,7 +582,7 @@ class ApiService {
         // 可重试：CF系错误码；或200但内容空（中转假流式快连发时偶发返回空body）
         final emptyOk = result.statusCode == 200 && result.content.isEmpty;
         final retryable = cfRetryCodes.contains(result.statusCode) || emptyOk;
-        if (!retryable || attempt == maxRetries || _aborted) {
+        if (!retryable || attempt == maxRetries || _abortedScopes.contains(scope)) {
           if (emptyOk && attempt == maxRetries) {
             return ApiResult(
               content: '',
@@ -600,7 +611,7 @@ class ApiService {
       );
     } catch (e) {
       _stopTimer();
-      if (_aborted) {
+      if (_abortedScopes.contains(scope)) {
         _log('请求已中断');
         return ApiResult(
           content: '',
@@ -610,7 +621,7 @@ class ApiService {
         );
       }
       // v1219：看门狗强制断连引发的ClientException——交599给上层换模型重试
-      if (_noFirstByteFired) {
+      if (_noFirstByteScopes.contains(scope)) {
         return ApiResult(
           content: '',
           error: '600秒无首字（中转SSE挂起）', // v1684：600秒对齐流式首字看门狗（此处无局部变量）
@@ -626,10 +637,18 @@ class ApiService {
         elapsed: stopwatch.elapsed,
       );
     } finally {
-      _busy = false; // 释放忙锁
+      // v1732：释放本来源忙锁（abort可能已先释放）；该来源无在途请求才清连接句柄
+      final left = (_inflight[scope] ?? 1) - 1;
+      if (left <= 0) {
+        _inflight.remove(scope);
+        _gens[scope] = _gen(scope) + 1; // 旧看门狗失效
+        _inners.remove(scope);
+        _clients.remove(scope);
+      } else {
+        _inflight[scope] = left;
+      }
       _stopGen();
       _stopTimer(); // v783：异常路径计时器也归零（此前catch路径漏调→切书被拒"计时器未归零"）
-      _activeClient = null;
       // v1581：擎天请求收尾（完成/失败/中断都算——请求已发生，额度可能已消耗）自动查余额
       _autoBalanceAfterCall(baseUrl, apiKey);
     }
@@ -705,7 +724,7 @@ class ApiService {
     request.body = jsonEncode(body);
 
     final client = _newClient(); // abort可force close
-    _activeClient = client;
+    final sc = TaskScope.current;
     // v1219：无首字看门狗——90秒没收到任何内容chunk就强制断连（防中转SSE
     // 挂起假死：HTTP 200后服务端一个字节不吐，用户只能干等再手动终止）。
     // 实证：gcli中转00:29:37发出→00:30:23收到200→166秒零字节被迫手动中断。
@@ -714,15 +733,15 @@ class ApiService {
     // 首字常超90秒=被误杀挂起（19:34/22:44两实证，Claude同任务4.5分钟成功）
     // ——按task放宽到180秒，小任务维持90秒快速判死
     var gotFirst = false;
-    _noFirstByteFired = false;
-    final myGen = _clientGen;
+    _noFirstByteScopes.remove(sc);
+    final myGen = _gen(sc);
     // 不持有Timer引用：代际+gotFirst+_aborted三重守卫保证到期自动失效
     Timer(Duration(seconds: firstByteTimeoutSec), () {
-      if (gotFirst || _aborted || myGen != _clientGen) return;
-      _noFirstByteFired = true;
+      if (gotFirst || _isAborted(sc) || myGen != _gen(sc)) return;
+      _noFirstByteScopes.add(sc);
       _log('⚠️ $firstByteTimeoutSec秒无首字，主动断开（中转SSE挂起/CDN掐思考期）...');
       try {
-        _activeInner?.close(force: true);
+        _inners[sc]?.close(force: true);
       } catch (_) {}
     });
     final response = await client.send(request);
@@ -754,7 +773,7 @@ class ApiService {
     var fullRaw = ''; // 完整raw（SSE解析0内容时fallback按chunked JSON解析，对齐HTML版）
 
     await for (final chunk in response.stream.transform(utf8.decoder)) {
-      if (_aborted) {
+      if (_isAborted(sc)) {
         client.close();
         _stopTimer();
         _log('请求已中断, 已接收${buffer.length}字');
@@ -837,7 +856,7 @@ class ApiService {
 
     // v1219：流被正常结束但看门狗已触发（close后stream走done不走error的路径）——
     // 此时零内容，不能当正常完成返回，交599给callApi换模型重试
-    if (_noFirstByteFired) {
+    if (_noFirstByteScopes.contains(sc)) {
       _stopTimer();
       return ApiResult(
         content: '',
@@ -952,7 +971,6 @@ class ApiService {
   }) async {
     _log('正在读取响应...');
     final client = _newClient(); // abort可force close
-    _activeClient = client;
     final response = await client.post(
       Uri.parse(url),
       headers: headers,

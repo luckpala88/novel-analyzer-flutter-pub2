@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 
 import '../state/app_state.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 import '../models/arc.dart';
 import '../models/scene.dart';
 import '../models/world_book.dart';
@@ -2008,7 +2009,9 @@ return true;
 
   /// v783：批量生成映射表——遍历弧线条目做名称盘点（左列=右列=原名，右列留给
   /// 用户改名），区别于增量采集（v766续写规则只登用户新名→平时恒"无新增"）
-  Future<void> _batchGenNameMap(AppState state) async {
+Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _batchGenNameMapZoned(state)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _batchGenNameMapZoned(AppState state) async {
     final arcs = _getAllArcs(state);
     var ok = 0;
     var totalRows = 0;
@@ -3531,8 +3534,9 @@ return true;
 
   /// v922：🧩AI分镜规划——新场景拆分镜（有交手回合理论支持后，续写场景
   /// 可走沿分镜创作；输出写continuePlans+显示在分镜规划框可手改）
-  Future<void> _planNewSceneShots(AppState state, Arc? arc,
-      {int? sceneNum, String? failReason}) async {
+Future<void> _planNewSceneShots(AppState state, Arc? arc, {int? sceneNum, String? failReason}) => TaskScope.run('adapt', () => _planNewSceneShotsZoned(state, arc, sceneNum: sceneNum, failReason: failReason)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _planNewSceneShotsZoned(AppState state, Arc? arc,       {int? sceneNum, String? failReason}) async {
     final arcKey = arc?.number.toString() ?? '1';
     final entryKey = _arcEntryKey(state, arcKey);
     if (entryKey == null) {
@@ -3642,7 +3646,9 @@ return true;
 
   /// v780：🤖AI优化规划——把用户粗糙规划扩写为规范场景条目规划（零零件迭代，只整格式）
   /// v824：arc可空（0弧线开新书，场景键fallback'1'）；条目守卫兜底提示
-  Future<void> _optimizeNewScenePlan(AppState state, Arc? arc) async {
+Future<void> _optimizeNewScenePlan(AppState state, Arc? arc) => TaskScope.run('adapt', () => _optimizeNewScenePlanZoned(state, arc)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _optimizeNewScenePlanZoned(AppState state, Arc? arc) async {
     final arcKey = arc?.number.toString() ?? '1';
     final raw =
         (state.worldBook?.continuePlans[_plannerRawKey(arcKey)] ?? '').trim();
@@ -3768,7 +3774,9 @@ return true;
   /// v1039：⚙生成新场景条目草稿——①规划稿勾选源(可空，空=AI根据前文自拟)②写入前
   /// AI细化(开关)③草稿落continuePlans审阅框——不再弹窗不再直接写条目（三步规范，
   /// 手动📝写入世界书走_writeSceneEntryDraft）
-  Future<void> _genSceneEntryDraft(AppState state, Arc? arc) async {
+Future<void> _genSceneEntryDraft(AppState state, Arc? arc) => TaskScope.run('adapt', () => _genSceneEntryDraftZoned(state, arc)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _genSceneEntryDraftZoned(AppState state, Arc? arc) async {
     final arcKey = arc?.number.toString() ?? '1'; // v824：0弧线开新书fallback
     final plans = state.worldBook?.continuePlans ?? {};
     final opt = (plans[_plannerOptKey(arcKey)] ?? '').trim();
@@ -3999,9 +4007,9 @@ return true;
 
   /// v826：写入前AI细化——对勾选的场景规划做终审：完善补充+剔除毒点后再落世界书
   /// 返回null/空=细化失败（调用方回退原规划写入）；输出保持"场景N：名称｜概述"逐行格式
-  Future<String?> _refineScenePlanBeforeWrite(
-      AppState state, String arcKey, String source,
-      {String? failReason}) async {
+Future<String?> _refineScenePlanBeforeWrite( AppState state, String arcKey, String source, {String? failReason}) => TaskScope.run('adapt', () => _refineScenePlanBeforeWriteZoned(state, arcKey, source, failReason: failReason)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<String?> _refineScenePlanBeforeWriteZoned(       AppState state, String arcKey, String source,       {String? failReason}) async {
     final config = state.getApiConfig('wb');
     state.api.clearAbort();
     state.userAborted = false;
@@ -4075,8 +4083,9 @@ return true;
   /// v768：➕添加弧线——按续写方向+当前进度推演新弧线九件套条目
   /// （arcKey=最大弧线+1，弧线总结+场景清单，无分镜=自由创作）
   /// v824：arc可空——0弧线也能添加（开新书，从弧线1起步）
-  Future<void> _addContinueArc(AppState state, Arc? arc,
-      {String? failReason}) async {
+Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => TaskScope.run('adapt', () => _addContinueArcZoned(state, arc, failReason: failReason)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _addContinueArcZoned(AppState state, Arc? arc,       {String? failReason}) async {
     // v824：开新书worldBook可能为null——兜底建空世界书（对齐app_state.dart:1814先例）
     state.worldBook ??= WorldBook();
     final nums = _getAllArcs(state).map((a) => a.number).toList()
@@ -6080,12 +6089,9 @@ return true;
   }
 
   /// 批量生成（v468 generateAllWorldBookArcs）
-  Future<void> _generateAll(
-    AppState state,
-    List<Arc> allArcs,
-    String mode, {
-    String layer = 'all', // v574：批量跟随当前子页层
-  }) async {
+Future<void> _generateAll( AppState state, List<Arc> allArcs, String mode, { String layer = 'all', }) => TaskScope.run('adapt', () => _generateAllZoned(state, allArcs, mode, layer: layer)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _generateAllZoned(     AppState state,     List<Arc> allArcs,     String mode, {     String layer = 'all',    }) async {
     // v212：无分镜的弧线先警告（继续=只生成场景框架，取消=跳场景页拆分镜）
     final noShotArcs = allArcs.where((a) => !_hasShots(state, a)).toList();
     if (noShotArcs.isNotEmpty) {
@@ -6215,13 +6221,9 @@ return true;
   /// 单弧线生成（v468 generateWorldBookForArc）
   /// v214：该弧线已有条目时先问全量/增量——增量=弧线内补缺（跳过已完成场景）
   /// v581：AI生成本场景改编要求（填入场景要求输入框，用户可改）
-  Future<void> _generateForArc(
-    AppState state,
-    Arc arc,
-    int totalArcs, {
-    String layer = 'all', // v570：三层独立入口
-    bool autoCapture = false, // v720：批量路径前置采映射
-  }) async {
+Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String layer = 'all', bool autoCapture = false, }) => TaskScope.run('adapt', () => _generateForArcZoned(state, arc, totalArcs, layer: layer, autoCapture: autoCapture)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _generateForArcZoned( AppState state, Arc arc, int totalArcs, { String layer = 'all', bool autoCapture = false, }) async {
     if (_isGenerating) {
       ScaffoldMessenger.of(context)
           .showSnackBar(const SnackBar(content: Text('正在生成中，请等待')));

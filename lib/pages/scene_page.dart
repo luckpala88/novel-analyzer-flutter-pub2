@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'dart:async';
 import '../widgets/v_scroll_bar.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 
@@ -186,7 +187,9 @@ class _ScenePageState extends State<ScenePage>
   }
 
   /// v782：逐弧线迭代故事圣经（增量或重建），写入世界书story_bible条目
-  Future<void> _iterateBible(AppState state, {required bool rebuild}) async {
+Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope.run('scene', () => _iterateBibleZoned(state, rebuild: rebuild)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _iterateBibleZoned(AppState state, {required bool rebuild}) async {
     if (_bibleRunning) return;
     final wb = state.worldBook;
     if (wb == null) {
@@ -352,7 +355,7 @@ class _ScenePageState extends State<ScenePage>
                       if (v == 'scan_now' || v == 'continue_scan') {
                         // v457：busy翻转由服务层开头+finally负责（调用方再翻
                         // 一次=三重翻转，终止后卡true=进度条走+按键灰）
-                        runGlobalSceneScan(
+                        TaskScope.run('scene', () => runGlobalSceneScan(
                           state: state,
                           log: _addLog,
                           previewHook: state.scenePromptPreview
@@ -364,7 +367,7 @@ class _ScenePageState extends State<ScenePage>
                                     enabled: true,
                                   )
                               : null,
-                        );
+                        ));
                       }
                       if (v == 'rescan') {
                         _addLog('🔧 菜单触发：重新扫描场景');
@@ -598,7 +601,7 @@ class _ScenePageState extends State<ScenePage>
         // UI没刷新=用户看到的"只有清除功能还要重启生效"）
         // v1232：重扫入口补传词链预览——此前只有"扫描场景"菜单入口传了
         // previewHook，重扫入口漏传=重扫永远不弹预览（用户实测发现）
-        await runGlobalSceneScan(
+        await TaskScope.run('scene', () => runGlobalSceneScan(
           state: state,
           log: _addLog,
           previewHook: state.scenePromptPreview
@@ -610,7 +613,7 @@ class _ScenePageState extends State<ScenePage>
                     enabled: true,
                   )
               : null,
-        );
+        ));
       } catch (e) {
         _addLog('⛔ 重扫启动异常：$e');
         if (e is Error) _addLog('   堆栈：${e.stackTrace}');

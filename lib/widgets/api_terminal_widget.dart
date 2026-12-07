@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:provider/provider.dart';
 import '../utils/v469_style.dart';
+import '../utils/task_scope.dart';
 
 import 'dart:convert';
 import 'package:http/http.dart' as http;
@@ -15,7 +16,8 @@ import '../pages/home_page.dart' show diagTokenRef;
 /// 全局API终端组件 — 顶部固定，可折叠
 /// 显示API日志+计时器+生成状态，所有页面共享
 class ApiTerminalWidget extends StatefulWidget {
-  const ApiTerminalWidget({super.key});
+  const ApiTerminalWidget({super.key, this.scope = 'system'}); // v1732：所在页面的任务来源
+  final String scope;
 
   @override
   State<ApiTerminalWidget> createState() => _ApiTerminalWidgetState();
@@ -23,6 +25,7 @@ class ApiTerminalWidget extends StatefulWidget {
 
 class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
   bool _expanded = false;
+  bool _showAll = false; // v1732：默认只看本页，点「全部」看汇总
   final _scrollController = ScrollController();
   // v1476：日志与全局notify解耦——apiLog不再notifyListeners（08:12死机日志
   // 实证：notify→context.watch全页rebuild重走MJ楼层渲染链=主线程卡死）。
@@ -196,16 +199,17 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
   @override
   Widget build(BuildContext context) {
     final state = _state ?? context.read<AppState>(); // v1476：不再watch
+    final logs = state.visibleLogs(widget.scope, showAll: _showAll); // v1732：按当前页过滤
     final hasActivity =
-        state.apiLogs.isNotEmpty ||
+        logs.isNotEmpty ||
         state.apiTimerRunning.value ||
         state.apiTimerSeconds.value > 0 ||
         state.terminalPinned; // 清理（清屏）后终端保持显示，不自动隐藏
     if (!hasActivity) return const SizedBox.shrink();
 
     // 最新日志行（折叠时显示；清屏后空终端提示）
-    final lastLog = state.apiLogs.isNotEmpty
-        ? state.apiLogs.last
+    final lastLog = logs.isNotEmpty
+        ? logs.last
         : '（已清屏，等待新日志...）';
 
     return AnimatedContainer(
@@ -283,8 +287,12 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
                       padding: const EdgeInsets.only(left: 6),
                       child: GestureDetector(
                         onTap: () {
-                          state.api.abort();
-                          state.apiLog('⏹ 用户按下终止，等待中断...');
+                          // v1732：只终止本页来源的任务（其他页在跑的不受影响）
+                          state.api.abortScope(widget.scope);
+                          TaskScope.run(
+                              widget.scope,
+                              () => state.apiLog(
+                                  '⏹ 用户按下终止【${TaskScope.labels[widget.scope] ?? widget.scope}】，等待本页任务中断...'));
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(
@@ -307,21 +315,21 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
                       ),
                     ),
                   // 复制全部信息按钮（展开且有日志时显示）
-                  if (_expanded && state.apiLogs.isNotEmpty)
+                  if (_expanded && logs.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(left: 6),
                       child: GestureDetector(
                         onTap: () async {
                           await Clipboard.setData(
                             ClipboardData(
-                              text: state.apiLogs.reversed.join('\n'),
+                              text: logs.reversed.join('\n'),
                             ),
                           );
                           if (context.mounted) {
                             ScaffoldMessenger.of(context).showSnackBar(
                               SnackBar(
                                 content: Text(
-                                  '已复制 ${state.apiLogs.length} 行终端信息',
+                                  '已复制 ${logs.length} 行终端信息',
                                 ),
                                 duration: const Duration(milliseconds: 900),
                               ),
@@ -349,7 +357,7 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
                       ),
                     ),
                   // v1359：诊断日志上传键（一键传私有仓，云端助手拉取分析）
-                  if (_expanded && state.apiLogs.isNotEmpty)
+                  if (_expanded && logs.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(left: 6),
                       child: GestureDetector(
@@ -430,12 +438,33 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
                         ),
                       ),
                     ),
+                  // v1732：本页/全部 开关（默认只看本页）
+                  Padding(
+                    padding: const EdgeInsets.only(left: 6),
+                    child: GestureDetector(
+                      onTap: () => setState(() => _showAll = !_showAll),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                        decoration: BoxDecoration(
+                          color: _showAll ? const Color(0xFF2A6F2A) : null,
+                        ),
+                        child: Text(
+                          _showAll ? '全部' : TaskScope.labels[widget.scope] ?? widget.scope,
+                          style: TextStyle(
+                            fontSize: 10,
+                            color: _showAll ? Colors.amber : Colors.cyan,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
                   // 日志条数
-                  if (state.apiLogs.isNotEmpty)
+                  if (logs.isNotEmpty)
                     Padding(
                       padding: const EdgeInsets.only(left: 4),
                       child: Text(
-                        '${state.apiLogs.length}',
+                        '${logs.length}',
                         style: TextStyle(fontSize: 10, color: Colors.grey[500]),
                       ),
                     ),
@@ -458,13 +487,13 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
               child: ListView.builder(
                 controller: _scrollController,
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                itemCount: state.apiLogs.length,
+                itemCount: logs.length,
                 itemBuilder: (ctx, i) {
-                  final idx = state.apiLogs.length - 1 - i;
+                  final idx = logs.length - 1 - i;
                   return Padding(
                     padding: const EdgeInsets.symmetric(vertical: 0.5),
                     child: SelectableText(
-                      state.apiLogs[idx],
+                      logs[idx],
                       style: TextStyle(
                         fontSize: 11,
                         color: Color(0xFF00FF00),

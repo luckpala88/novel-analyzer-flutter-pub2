@@ -16,6 +16,7 @@ import '../utils/json_repair.dart';
 import '../utils/prompt_builder.dart';
 import '../utils/text_cleaner.dart';
 import '../utils/v469_style.dart'; // v1719：界面字体override同步
+import '../utils/task_scope.dart'; // v1732：任务来源（终端分页+多页并发）
 import '../models/world_book.dart';
 import '../models/writing.dart';
 import '../models/preset.dart';
@@ -377,6 +378,8 @@ class AppState extends ChangeNotifier {
 
   // ===== API日志 =====
   List<String> apiLogs = [];
+  // v1732：与apiLogs等长平行的来源标签（页面key，见TaskScope）——终端按当前页过滤
+  List<String> apiLogScopes = [];
   File? _logFile; // v1475：日志落盘文件
   bool _logWriteFailed = false; // v1482：写盘失败标记（只报一次）
   // v1476：日志与全局notify彻底解耦——08:12死机日志实证：四格onTap的apiLog
@@ -394,7 +397,28 @@ class AppState extends ChangeNotifier {
 
   /// v224：用户主动终止标志（终端abort按钮）——页面级批量循环统一检查，
   /// 任任务启动时清零。终端按钮此前只断当前请求，循环继续发下一请求
-  bool userAborted = false;
+  // v1732：用户终止标记按任务来源隔离（原全局bool——停一页会停所有页）
+  final Set<String> _userAbortedScopes = {};
+  bool get userAborted => _userAbortedScopes.contains(TaskScope.current);
+  set userAborted(bool v) {
+    final sc = TaskScope.current;
+    if (v) {
+      if (!_userAbortedScopes.add(sc)) return;
+    } else {
+      if (!_userAbortedScopes.remove(sc)) return;
+    }
+    notifyListeners(); // 终止事件（低频）保持全局刷新
+  }
+
+  /// v1732：终端按当前页取可见日志（本页+系统类；showAll=全部）
+  List<String> visibleLogs(String viewScope, {required bool showAll}) {
+    final out = <String>[];
+    for (var i = 0; i < apiLogs.length; i++) {
+      final sc = i < apiLogScopes.length ? apiLogScopes[i] : TaskScope.system;
+      if (TaskScope.visible(sc, viewScope, showAll: showAll)) out.add(apiLogs[i]);
+    }
+    return out;
+  }
   // v1221：朱雀AI浓度检测Key（腾讯EdgeOne Makers，手动按钮触发非自动烧）
   String zhuqueKey = '';
   // v1637：GLM-4V屏捕提取Key（智谱）——持久化，屏捕页不再每次重填
@@ -431,6 +455,7 @@ class AppState extends ChangeNotifier {
             content.split('\n').where((l) => l.trim().isNotEmpty).toList();
         if (lines.length > 200) lines.removeRange(0, lines.length - 200);
         apiLogs.addAll(lines);
+        apiLogScopes.addAll(List.filled(lines.length, TaskScope.system)); // 回填日志无来源=全局可见
       }
     } catch (_) {}
   }
@@ -563,7 +588,8 @@ class AppState extends ChangeNotifier {
         '${ts.millisecond.toString().padLeft(3, '0').substring(0, 2)}';
     final line = '[$tsStr] $msg';
     apiLogs.add(line);
-    if (apiLogs.length > 200) apiLogs.removeAt(0);
+    apiLogScopes.add(TaskScope.current); // v1732：日志来源=任务所在页
+    if (apiLogs.length > 200) { apiLogs.removeAt(0); apiLogScopes.removeAt(0); }
     // v1476：不再notifyListeners（去抖也废除）——v1475实证去抖只是把全页
     // rebuild推迟100ms，四格开全屏的第一帧窗口期照样引爆卡死。终端组件
     // 监听logRevision独立刷新，聊天页从此不被日志牵动。
@@ -576,6 +602,7 @@ class AppState extends ChangeNotifier {
       if (!_logWriteFailed) {
         _logWriteFailed = true;
         apiLogs.add('⚠️⚠️ 日志写盘失败: $e');
+        apiLogScopes.add(TaskScope.system); // v1732：同步长度
       }
     });
   }
@@ -624,7 +651,8 @@ class AppState extends ChangeNotifier {
           '${ts.second.toString().padLeft(2, '0')}.'
           '${ts.millisecond.toString().padLeft(3, '0').substring(0, 2)}';
       apiLogs.add('[$tsStr] $msg');
-      if (apiLogs.length > 200) apiLogs.removeAt(0);
+      apiLogScopes.add(TaskScope.current);
+      if (apiLogs.length > 200) { apiLogs.removeAt(0); apiLogScopes.removeAt(0); }
       logRevision.value++; // v1476：同apiLog——不再全局notify
     };
     api.onStartTimer = () {
@@ -645,8 +673,9 @@ class AppState extends ChangeNotifier {
       notifyListeners(); // 开始事件（低频）保持全局刷新
     };
     // v224：用户主动终止广播——页面级批量循环（扫描/拆解/生成）监听此标志
-    api.onUserAbort = () {
-      userAborted = true;
+    api.onUserAbort = (scope) {
+      // v1732：只停本来源的页面循环（其他页任务不受影响）
+      if (_userAbortedScopes.add(scope)) notifyListeners();
     };
 
     api.onStopTimer = () {
@@ -683,6 +712,7 @@ class AppState extends ChangeNotifier {
   void clearApiLogs() {
     terminalPinned = true; // 清屏但终端保持显示
     apiLogs.clear();
+    apiLogScopes.clear();
     _logFile?.writeAsString('', mode: FileMode.write).catchError((_) {}); // v1475：落盘同步清
     apiTimerRunning.value = false;
     apiTimerSeconds.value = 0;

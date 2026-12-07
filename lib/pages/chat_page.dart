@@ -6,6 +6,7 @@ import 'dart:ui' as ui;
 import 'dart:async';
 import 'package:flutter/material.dart';
 import '../utils/v469_style.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标
 import 'package:flutter/rendering.dart'; // v1542: RenderProxyBox
 import 'package:flutter/services.dart';
 import 'package:file_picker/file_picker.dart';
@@ -940,7 +941,10 @@ class _ChatPageState extends State<ChatPage>
     return hist.toString();
   }
 
-  Future<void> _send(AppState state) async {
+  Future<void> _send(AppState state) => TaskScope.run('chat', () => _sendZoned(state)); // v1732：聊天任务来源打标
+
+  /// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在聊天来源zone内
+  Future<void> _sendZoned(AppState state) async {
     final text = _inputCtl.text.trim();
     if ((text.isEmpty && _pending.isEmpty) || _sending) return;
     var sess = state.chatActive;

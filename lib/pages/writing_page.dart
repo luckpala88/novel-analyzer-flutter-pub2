@@ -7,6 +7,7 @@ import 'package:flutter/services.dart' show Clipboard, ClipboardData;
 import 'package:flutter/material.dart';
 
 import '../widgets/slice_viewer_sheet.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 import '../models/world_book.dart' show WBEntry;
 import 'package:provider/provider.dart';
 
@@ -472,7 +473,9 @@ class _WritingPageState extends State<WritingPage>
   /// return无日志=用户实测'补分镜实际没工作，终端就显示补完了'。
   /// 改为每镜后重新扫描找下一个缺失镜（索引永远对当前content），
   /// 连续2镜无进展（生成失败/替换无效）自动停止防死循环
-  Future<void> _fillMissingShots(AppState state, WritingItem w) async {
+Future<void> _fillMissingShots(AppState state, WritingItem w) => TaskScope.run('writing', () => _fillMissingShotsZoned(state, w)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _fillMissingShotsZoned(AppState state, WritingItem w) async {
     if (_shotGenBusy || _isGenerating) return;
     state.api.clearAbort();
     state.userAborted = false;
@@ -545,12 +548,9 @@ class _WritingPageState extends State<WritingPage>
     }
   }
 
-  Future<void> _genSingleShot(
-    AppState state,
-    WritingItem w,
-    int shotIdx, {
-    bool skipBusyCheck = false,
-  }) async {
+Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool skipBusyCheck = false, }) => TaskScope.run('writing', () => _genSingleShotZoned(state, w, shotIdx, skipBusyCheck: skipBusyCheck)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _genSingleShotZoned(     AppState state,     WritingItem w,     int shotIdx, {     bool skipBusyCheck = false,   }) async {
     if (!skipBusyCheck && (_shotGenBusy || _isGenerating)) return;
     final shots = _splitShots(w.content);
     if (shotIdx >= shots.length) {
@@ -2890,12 +2890,9 @@ class _WritingPageState extends State<WritingPage>
   }
 
   /// 单场景创作（v468 createSceneWriting：版本管理+保存txt）
-  Future<bool> _createSceneWriting(
-    AppState state,
-    String arcKey,
-    int si, {
-    bool batch = false,
-  }) async {
+Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool batch = false, }) => TaskScope.run('writing', () => _createSceneWritingZoned(state, arcKey, si, batch: batch)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<bool> _createSceneWritingZoned(     AppState state,     String arcKey,     int si, {     bool batch = false,   }) async {
     state.api.clearAbort(); state.userAborted = false; // 清除上次abort残留（v187：含batch调用，防止批量中途终止残留传染）
     // 场景数据源同列表：世界书解析优先（保证列表与创作一致）
     final scenes = _writingScenes(state, arcKey);
@@ -3695,7 +3692,9 @@ class _WritingPageState extends State<WritingPage>
   }
 
   /// 批量创作（v468：逐场景串行，可终止，失败即停）
-  Future<void> _generateAll(AppState state, {required bool skipCreated}) async {
+Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskScope.run('writing', () => _generateAllZoned(state, skipCreated: skipCreated)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _generateAllZoned(AppState state, {required bool skipCreated}) async {
     state.api.clearAbort(); state.userAborted = false; // 清除上次abort残留（v187）
     final arcs = _writingArcs(state);
     if (state.worldBook == null) return;

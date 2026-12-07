@@ -8,6 +8,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../utils/text_cleaner.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 
 import '../state/app_state.dart';
 import '../services/file_picker_service.dart';
@@ -559,7 +560,9 @@ class _DetectionPageState extends State<DetectionPage>
   }
 
   /// v407：换名体检——AI审读替换后正文，对照映射表找残留/漏映射/违和，建议具体新名
-  Future<void> _nameCheck(AppState state, String text) async {
+Future<void> _nameCheck(AppState state, String text) => TaskScope.run('prose', () => _nameCheckZoned(state, text)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _nameCheckZoned(AppState state, String text) async {
     if (text.trim().isEmpty) return;
     final mapping = state.worldBook?.nameMapping ?? '';
     if (mapping.isEmpty) {
@@ -706,7 +709,9 @@ class _DetectionPageState extends State<DetectionPage>
   }
 
   /// 找问题审核：AI审读正文找逻辑/人设/节奏/文笔问题（替代AI浓度检测）
-  Future<void> _findProblems(AppState state, String text) async {
+Future<void> _findProblems(AppState state, String text) => TaskScope.run('prose', () => _findProblemsZoned(state, text)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _findProblemsZoned(AppState state, String text) async {
     if (text.trim().isEmpty) return;
     setState(() {
       _isProcessing = true;
@@ -898,7 +903,9 @@ class _DetectionPageState extends State<DetectionPage>
   }
 
   /// 二创：AI按修改意见+文风/内容素材重写正文，保存到二创目录
-  Future<void> _rewrite(AppState state, String text) async {
+Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () => _rewriteZoned(state, text)); // v1732：任务来源打标（终端分页+多页并发）
+/// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
+  Future<void> _rewriteZoned(AppState state, String text) async {
     if (text.trim().isEmpty) return;
     final review = _reviewController.text.trim();
     setState(() {

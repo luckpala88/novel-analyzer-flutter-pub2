@@ -1,4 +1,5 @@
 import '../utils/choreo_text.dart';
+import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 import 'dart:convert';
 
 import 'dart:async';
@@ -409,7 +410,7 @@ class _ScanPageState extends State<ScanPage>
                     onSelected: (v) {
                       if (v == 'gen_group' || v == 'resume_group') {
                         // v457：同上，busy翻转全归服务层
-                        groupArcsFromScenes(
+                        TaskScope.run('scan', () => groupArcsFromScenes(
                           state: state,
                           log: _addLog,
                           previewHook: state.scanPromptPreview
@@ -422,7 +423,7 @@ class _ScanPageState extends State<ScanPage>
                                   )
                               : null,
                           resume: state.globalGroupedUpTo > 0,
-                        );
+                        ));
                       }
                       if (v == 'regen_group') _confirmRegenArcs(state);
                     },
@@ -1238,7 +1239,7 @@ const SizedBox(height: 8),
       }
       _addLog('分组已清空+账本已清空+场景分镜/交手回合产物已清空，自动从头重新生成弧线（含逐弧线零件提取）');
       try {
-        await groupArcsFromScenes(state: state, log: _addLog);
+        await TaskScope.run('scan', () => groupArcsFromScenes(state: state, log: _addLog));
       } catch (e) {
         _addLog('⛔ 重新生成异常：$e');
       }

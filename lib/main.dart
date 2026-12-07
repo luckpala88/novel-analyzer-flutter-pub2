@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'utils/task_scope.dart'; // v1732：终端分页
 import 'package:flutter/services.dart';
 
 import 'dart:convert';
@@ -232,6 +233,23 @@ class _AppShellState extends State<AppShell> {
     ChatPage(), // v833：AI聊天独立页
   ];
 
+  /// v1732：终端显示当前页的任务日志（宽屏8栏并排时看全部）
+  static const _tabScopes = [
+    TaskScope.home, TaskScope.scene, TaskScope.scan, TaskScope.analysis,
+    TaskScope.adapt, TaskScope.worldbook, TaskScope.writing, TaskScope.prose,
+    TaskScope.chat,
+  ];
+  String get _terminalScope {
+    if (MediaQuery.of(context).size.width > MediaQuery.of(context).size.height ||
+        MediaQuery.of(context).size.width >= 900 ||
+        _forceDesktop) {
+      return TaskScope.system; // 并排布局=多页同屏，显示全部
+    }
+    return _currentIndex < _tabScopes.length
+        ? _tabScopes[_currentIndex]
+        : TaskScope.system;
+  }
+
   final _tabs = const [
     ('主页', Icons.home),
     ('场景', Icons.view_module),
@@ -456,7 +474,7 @@ class _AppShellState extends State<AppShell> {
           bottom: false,
           child: Column(
             children: [
-              const ApiTerminalWidget(),
+              ApiTerminalWidget(scope: _terminalScope), // v1732：只显示本页交互
               // 栏目开关工具条（HTML版col-tb-btn同款：圆角胶囊按钮，激活=强调色）
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
@@ -552,7 +570,7 @@ class _AppShellState extends State<AppShell> {
         bottom: false,
         child: Column(
           children: [
-            const ApiTerminalWidget(),
+            ApiTerminalWidget(scope: _terminalScope), // v1732：只显示本页交互
             Expanded(
               child: PageView(
                 controller: _pageController,
