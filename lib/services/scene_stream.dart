@@ -526,7 +526,7 @@ Future<void> runGlobalSceneScan({
 
   /// v432：全局场景流查看器——列表行（序号/章范围/名称/字数），点击看切片全文
 void showGlobalScenesViewer(BuildContext context, AppState state) {
-    final gs = state.globalScenes;
+    final gs = List<Scene>.of(state.globalScenes); // v1733：快照——扫描与分组可并行，防活列表迭代报错
     if (gs.isEmpty) {
       ScaffoldMessenger.of(
         context,
@@ -618,7 +618,7 @@ void showGlobalScenesViewer(BuildContext context, AppState state) {
 /// 弧线声称的场景范围与实际场景落库章号对不上=分组数据过期（历史时点
 /// 旧分组残留，场景流已重扫但弧线未重分），调用方红字提示重新生成
 List<String> arcSceneConsistencyWarnings(AppState state) {
-  final gs = state.globalScenes;
+  final gs = List<Scene>.of(state.globalScenes); // v1733：快照——扫描与分组可并行，防活列表迭代报错
   final arcs = state.arcScan?.arcs ?? const <Arc>[];
   final warns = <String>[];
   if (gs.isEmpty) return warns;
@@ -651,7 +651,7 @@ Future<void> groupArcsFromScenes({
   bool resume = false, // v439：增量=从globalGroupedUpTo断点继续
   Future<bool> Function(String sys, String user)? previewHook, // v466：词链预览
 }) async {
-    final gs = state.globalScenes;
+    final gs = List<Scene>.of(state.globalScenes); // v1733：快照——扫描与分组可并行，防活列表迭代报错
     if (gs.isEmpty) {
       log('⛔ 无全局场景——先执行"扫描场景"');
       return;

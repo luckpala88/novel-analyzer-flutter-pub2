@@ -404,10 +404,15 @@ class _ScanPageState extends State<ScanPage>
                   PopupMenuButton<String>(
                     // v1553：收紧默认padding
                     padding: const EdgeInsets.symmetric(horizontal: 6),
-                    enabled: !state.sceneStreamBusy && !state.groupingBusy && state.globalScenes.isNotEmpty, // v1679：扫描/分组任一进行中都禁
+                    // v1733：场景扫描中不再禁用批量（TA 16:20——扫描时要能分组）；分组进行中仍禁（防重入）
+                    enabled: !state.groupingBusy && state.globalScenes.isNotEmpty,
                     tooltip: '批量操作',
                     position: PopupMenuPosition.under,
-                    onSelected: (v) {
+                    onSelected: (v) async {
+                      // v1733：扫描中分组——只用已扫出的场景，橙字确认后放行（不禁组合，只提示）
+                      if (state.sceneStreamBusy && !await _confirmGroupWhileScanning(state)) {
+                        return;
+                      }
                       if (v == 'gen_group' || v == 'resume_group') {
                         // v457：同上，busy翻转全归服务层
                         TaskScope.run('scan', () => groupArcsFromScenes(
@@ -1189,6 +1194,34 @@ const SizedBox(height: 8),
   }
 
   /// v439：重新生成全部弧线确认——清分组结果+断点归零
+  /// v1733：场景扫描中分组——提示只用已扫场景（TA 16:20：扫描时弧线页批量要能按）
+  Future<bool> _confirmGroupWhileScanning(AppState state) async {
+    final scanned = state.globalSceneScannedUpTo;
+    final total = state.chapters.length;
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('场景还在扫描中'),
+        content: Text(
+          '已扫 $scanned/$total 章。现在分组只会用到已扫出的场景，'
+          '扫描完成后用「继续生成弧线」接着分后面的。\n\n'
+          '要现在就分组吗？',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('等扫完再说'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('现在分组'),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
   void _confirmRegenArcs(AppState state) {
     showDialog(
       context: context,
