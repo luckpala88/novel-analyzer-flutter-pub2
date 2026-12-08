@@ -1090,7 +1090,10 @@ class _ChatPageState extends State<ChatPage>
       final chatMeta =
           '${(cfg.apiType == 'claude' || cfg.streamEnabled) ? '流式' : '整包'}'
           '·${cfg.formatMode == 'json' ? 'JSON严格' : '兼容'}';
-      for (var round = 0; round < 4; round++) {
+      // v1735：轮次上限按工具类型分档（TA 14:51——查弧线场景时老被问"能不能继续"）：
+      // 只读工具30轮（查资料不该被打断），写类工具3轮（每轮本就要用户确认）
+      var writes = 0; // 写类工具累计次数（独立计数，不被只读轮次挤占）
+      for (var round = 0; round < 31; round++) {
         // 追加assistant占位（v1539：带模型名供楼层头显示）
         setState(() {
           state.chatActive?.messages.add(ChatMessage(
@@ -1149,7 +1152,8 @@ class _ChatPageState extends State<ChatPage>
         // 工具指令检测
         final call = parseToolCall(reply);
         if (call == null) break; // 普通回复——结束
-        if (round >= 3) {
+        if (_writeTools.contains(call.tool)) writes++;
+        if (round >= 30 || writes > 3) { // v1735：只读30轮/写类3次
           setState(() {
             state.chatActive?.messages.add(ChatMessage(
               role: 'tool',
