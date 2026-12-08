@@ -2930,6 +2930,8 @@ class AppState extends ChangeNotifier {
       if (sc != null) {
         buf.writeln('【场景名】${sc.name}');
         if (sc.summary.isNotEmpty) buf.writeln('【原著场景概述】${sc.summary}');
+        final scTheme = PromptBuilder.themeOf(sc.summary); // v1736
+        if (scTheme.isNotEmpty) buf.writeln('【原著场景主题（命题）】$scTheme');
         if (sc.text.isNotEmpty) {
           final t = sc.text.length > 600 ? '${sc.text.substring(0, 600)}…' : sc.text;
           buf.writeln('【原著切片（前600字）】\n$t');
@@ -2937,6 +2939,9 @@ class AppState extends ChangeNotifier {
       }
       final cur = wb?.sceneRequirements['${arcKey}_$sceneIdx'] ?? '';
       if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编要求】\n$cur');
+      buf.writeln(
+          '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著主题是命题，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
+      );
       buf.writeln(
           '\n【任务】与作者多轮讨论，把本场景的改编要求聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
           '聊定后（作者确认）用save_adapt_req工具写入：'
@@ -2948,8 +2953,22 @@ class AppState extends ChangeNotifier {
       if (arc != null && arc.summary.trim().isNotEmpty) {
         buf.writeln('【原著弧线概述】${arc.summary}');
       }
+      // v1736：命题链（弧线主题+各场景主题，只带题目不带概述）——讨论锚在"同一道题换设定怎么写"
+      final arcTheme = PromptBuilder.themeOf(arc?.summary ?? '');
+      if (arcTheme.isNotEmpty) buf.writeln('【原著弧线主题（命题）】$arcTheme');
+      final scList = arcAnalyses[arcKey]?.scenes ?? const [];
+      if (scList.isNotEmpty) {
+        buf.writeln('【弧线内各场景主题（命题，按顺序）】');
+        for (var i = 0; i < scList.length; i++) {
+          final t = PromptBuilder.themeOf(scList[i].summary);
+          buf.writeln('场景${i + 1}：${t.isNotEmpty ? t : scList[i].name}');
+        }
+      }
       final cur = wb?.arcRequirements[arcKey] ?? '';
       if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编要求】\n$cur');
+      buf.writeln(
+          '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著弧线主题与各场景主题是命题，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
+      );
       buf.writeln(
           '\n【任务】与作者多轮讨论，把本弧线的改编要求聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
           '聊定后（作者确认）用save_adapt_req工具写入：'
