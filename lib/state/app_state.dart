@@ -2928,7 +2928,7 @@ class AppState extends ChangeNotifier {
       final list = arcAnalyses[arcKey]?.scenes ?? const [];
       if (sceneIdx >= 0 && sceneIdx < list.length) sc = list[sceneIdx];
       if (sc != null) {
-        buf.writeln('【场景名】${sc.name}');
+        buf.writeln('【场景名】${sc.name}${sc.arcBeatClass.isNotEmpty ? '（拍类：${sc.arcBeatClass}）' : ''}'); // v1742
         if (sc.summary.isNotEmpty) buf.writeln('【原著场景概述】${sc.summary}');
         final scTheme = PromptBuilder.themeOf(sc.summary); // v1736
         if (scTheme.isNotEmpty) buf.writeln('【原著场景主题（命题）】$scTheme');
@@ -2967,10 +2967,11 @@ class AppState extends ChangeNotifier {
       }
       final scList = arcAnalyses[arcKey]?.scenes ?? const [];
       if (scList.isNotEmpty) {
-        buf.writeln('【弧线内各场景主题（命题，按顺序）】');
+        buf.writeln('【弧线内各场景主题（命题，按顺序；括号=场景拍类：场景是弧线的大拍子）】');
         for (var i = 0; i < scList.length; i++) {
           final t = PromptBuilder.themeOf(scList[i].summary);
-          buf.writeln('场景${i + 1}：${t.isNotEmpty ? t : scList[i].name}');
+          final bc = scList[i].arcBeatClass; // v1742：拍类随场景主题下发
+          buf.writeln('场景${i + 1}：${t.isNotEmpty ? t : scList[i].name}${bc.isNotEmpty ? '（$bc）' : ''}');
         }
       }
       final cur = wb?.arcRequirements[arcKey] ?? '';
