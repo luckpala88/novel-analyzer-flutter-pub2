@@ -2954,8 +2954,17 @@ class AppState extends ChangeNotifier {
         buf.writeln('【原著弧线概述】${arc.summary}');
       }
       // v1736：命题链（弧线主题+各场景主题，只带题目不带概述）——讨论锚在"同一道题换设定怎么写"
-      final arcTheme = PromptBuilder.themeOf(arc?.summary ?? '');
-      if (arcTheme.isNotEmpty) buf.writeln('【原著弧线主题（命题）】$arcTheme');
+      // v1737：主题源与改编侧同序（详细概述→拆解概述→分组概述），与弧线卡显示一致；都没有用标题兜底
+      final an = arcAnalyses[arcKey];
+      final detailed =
+          ((an?.metadata?['arc_summary_detailed'] ?? '') as String?)?.trim() ?? '';
+      final arcTheme = PromptBuilder.themeOf(detailed.isNotEmpty
+          ? detailed
+          : (an?.arcSummary.isNotEmpty == true ? an!.arcSummary : arc?.summary ?? ''));
+      buf.writeln('【原著弧线主题（命题）】${arcTheme.isNotEmpty ? arcTheme : '${arc?.title ?? ''}（弧线标题即命题缩写）'}');
+      if (detailed.isNotEmpty && detailed != arc?.summary) {
+        buf.writeln('【原著弧线概述（详细版）】$detailed');
+      }
       final scList = arcAnalyses[arcKey]?.scenes ?? const [];
       if (scList.isNotEmpty) {
         buf.writeln('【弧线内各场景主题（命题，按顺序）】');
