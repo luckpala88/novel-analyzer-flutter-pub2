@@ -152,7 +152,7 @@ Future<AgentToolResult> runTool(AppState state, String tool,
           ? txt
           : '${txt.substring(0, 600)}\n…（切片共${txt.length}字，要完整内容可在args加"full":"1"）';
       return AgentToolResult(tool, true,
-          '场景$sn「${sc.name}」（${sc.chapterRange}）\n概述：${sc.summary}\n切片（${txt.length}字）：\n$showText');
+          '场景$sn「${sc.name}」（${sc.chapterRange}）${sc.arcBeatClass.isNotEmpty ? '（拍类：${sc.arcBeatClass}）' : ''}\n概述：${sc.summary}\n切片（${txt.length}字）：\n$showText');
     case 'get_shots': // v1344：读分镜
       final an = int.tryParse('${args['arc'] ?? ''}') ?? 0;
       final scenes = state.arcScenes['$an'] ?? const <Scene>[];
@@ -171,7 +171,12 @@ Future<AgentToolResult> runTool(AppState state, String tool,
       for (var i = 0; i < sc.shots.length; i++) {
         final sh = sc.shots[i];
         final how = sh.how.length > 220 ? '${sh.how.substring(0, 220)}…' : sh.how;
-        buf.writeln('分镜${i + 1}【${sh.field}】\nhow：$how\nend_text：${sh.endText}');
+        // v1741：拍类括号+扣题/庸笔/妙笔一并发给AI
+        buf.writeln('分镜${i + 1}【${sh.field}】${sh.beatClass.isNotEmpty ? '（${sh.beatClass}）' : ''}'
+            '${sh.point.isNotEmpty ? '\n扣题：${sh.point}' : ''}'
+            '${sh.plain.isNotEmpty ? '\n庸笔：${sh.plain}' : ''}'
+            '${sh.craft.isNotEmpty ? '\n妙笔：${sh.craft}' : ''}'
+            '\nhow：$how\nend_text：${sh.endText}');
       }
       return AgentToolResult(tool, true,
           '弧线$an场景$scn「${sc.name}」（${sc.chapterRange}）共${sc.shots.length}个分镜：\n\n$buf');
