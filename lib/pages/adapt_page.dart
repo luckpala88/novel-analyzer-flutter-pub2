@@ -6623,22 +6623,9 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       // 合并全局+本弧线要求
       final globalReq = _reqController.text.trim();
       final arcReq = state.worldBook!.combinedReq(arcKey);
-      // v571：动态前情提要——改编弧线N时实时读前N-1条已改编弧线的完整概述
-      // 段（条目场景区之前的部分，零额外状态、永远同步；字数不多全取）
-      final priorBuf = StringBuffer();
-      final arcNum0 = arc.number;
-      for (var n = 1; n < arcNum0; n++) {
-        final pk = n.toString();
-        final pKey = _arcEntryKey(state, pk);
-        if (pKey == null) continue;
-        final pContent = state.worldBook!.entries[pKey]!.content;
-        final sceneRe0 = RegExp(r'场景\s*\d+\s*[：:]');
-        final firstScene0 = sceneRe0.firstMatch(pContent);
-        if (firstScene0 == null) continue;
-        final prior = pContent.substring(0, firstScene0.start).trim();
-        if (prior.isNotEmpty) priorBuf.writeln('【弧线$n前情】$prior\n');
-      }
-      final priorCtx = priorBuf.toString();
+      // v571：动态前情提要——改编弧线N时实时读前N-1条已改编弧线的内容
+      // v1747：收口state.priorAdaptedContext（概述段+各场景新框架，与单场景改编/讨论工具同源）
+      final priorCtx = state.priorAdaptedContext(arc.number);
       // v570：映射表注入生成端——原→新映射是改编层的一致性锚
       // （v388旧设计映射表只在输出层替换，改编架构下生成端必须知道映射）
       final mapTable = state.worldBook!.nameMapping.trim();
@@ -7292,6 +7279,12 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
                   '映射表未收录的原著名同样保留原名照抄。\n$mapTable';
         }
       }
+      // v1747：前情提要补齐（此前单场景改编链路漏发——弧线5单独改编时AI看不到弧线1-4已改编内容）
+      final priorCtx = state.priorAdaptedContext(arc.number);
+      if (priorCtx.isNotEmpty)
+        sceneReqAll =
+            (sceneReqAll.isNotEmpty ? '$sceneReqAll\n\n' : '') +
+            '【前情提要（前面弧线改编后的内容，保持剧情与设定连续，禁止与之矛盾）】\n$priorCtx';
       final arcReq = state.worldBook!.combinedReq(arcKey);
       if (arcReq.isNotEmpty)
         sceneReqAll =

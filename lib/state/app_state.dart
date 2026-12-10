@@ -2907,6 +2907,48 @@ class AppState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// v1747（TA 17:46）：前情提要——改编弧线N时，前面已改编弧线在世界书里的已有内容。
+  /// 每条=弧线条目的概述段（弧线新概述+人设/冲突/伏笔九件套）+各场景新框架行（场景头+概述，
+  /// 不带分镜）。v571只发概述段，v1747补场景框架；批量改编/单场景改编/讨论工具三处同源。
+  String priorAdaptedContext(int arcNum) {
+    final wb = worldBook;
+    if (wb == null || arcNum <= 1) return '';
+    final sceneRe = RegExp(r'^场景\s*\d+\s*[：:]');
+    final buf = StringBuffer();
+    for (var n = 1; n < arcNum; n++) {
+      String? key;
+      wb.entries.forEach((k, e) {
+        if (e.arcKey == '$n' && (e.sceneTag == null || e.sceneTag!.isEmpty)) {
+          key ??= k;
+        }
+      });
+      final c = key == null ? '' : wb.entries[key]?.content ?? '';
+      if (c.trim().isEmpty) continue;
+      final first = sceneRe.firstMatch(c);
+      buf.writeln('【弧线$n前情】');
+      buf.writeln((first == null ? c.trim() : c.substring(0, first.start)).trim());
+      if (first == null) continue;
+      final frames = <String>[];
+      var keep = false;
+      for (final raw in c.substring(first.start).split('\n')) {
+        final t = raw.trim();
+        if (sceneRe.hasMatch(t)) {
+          frames.add(t);
+          keep = true;
+        } else if (t.startsWith('分镜') || t.startsWith('【')) {
+          keep = false; // 分镜明细与结构块不带（只发框架）
+        } else if (keep && t.isNotEmpty) {
+          frames.add(t);
+        }
+      }
+      for (final f in frames) {
+        buf.writeln('  $f');
+      }
+      buf.writeln();
+    }
+    return buf.toString().trimRight();
+  }
+
   /// v1507：改编讨论——从改编页弧线/场景行跳聊天页，自动建定向会话
   /// （带目标上下文首条消息；AI聊定后用save_adapt_req工具写回用户改编要求）
   void openAdaptChat({required bool isScene, required String arcKey,
