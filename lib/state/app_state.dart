@@ -429,39 +429,73 @@ class AppState extends ChangeNotifier {
   String generationMessage = '';
 
   /// 初始化
-  // v1759：启动安全模式——boot心跳文件上一次留'booting'未走完=上次启动疑似
-  // 崩溃（v1758实证：TA手机启动转圈后进程被杀，嫌疑=大书chapters.json解析内存压力）
-  // 本次启动跳过章节解析等重载入，UI先落地，死机前日志经回填进终端供定位
+  // v1759/v1761：启动黑匣子+分级安全模式——boot_step.txt同步写盘留痕：
+  // 'ok'=上次启动走完；'booting:N:步骤'=上次死在该步骤（N=连续崩溃计数）
+  // 安全模式（崩过1次）：跳过章节解析+强制落回主页
+  // 极简模式（崩过≥2次）：只保UI落地——loadAllData/loadSettings/cloudSync全跳过
   bool bootSafeMode = false;
+  bool bootUltraMode = false;
 
   Future<void> init() async {
     await storage.init();
-    storage.errorLog = apiLog; // v857：写盘异常透传终端（提前——心跳文件写入也要透传）
-    // v1759：读上次boot状态（必须在写'booting'之前）
-    bootSafeMode = storage.readFile('boot_state.txt') == 'booting';
+    storage.errorLog = apiLog; // v857：写盘异常透传终端
+    // 黑匣子读取（必须在写'booting'之前）——同步IO防进程被杀丢痕
+    final bsFile = File('${storage.baseDirPath}/boot_step.txt');
+    String prevBs = '';
+    try {
+      prevBs = bsFile.readAsStringSync();
+    } catch (_) {}
+    final pm = RegExp(r'^booting:(\d+):(.*)').firstMatch(prevBs.trim());
+    final crashCount = pm == null ? 0 : int.parse(pm.group(1)!);
+    final diedStep = pm?.group(2) ?? '';
+    bootSafeMode = pm != null;
+    bootUltraMode = bootSafeMode && crashCount >= 2;
+    void bsStep(String step) {
+      try {
+        bsFile.writeAsStringSync('booting:${crashCount + 1}:$step');
+      } catch (_) {}
+    }
+
     currentBook = storage.currentBook;
     await _loadBookLastOpened();
     if (currentBook.isNotEmpty) _touchBookLastOpened(currentBook);
+    bsStep('booklist');
     await loadBookList();
     if (bootSafeMode) {
-      // v1759：安全模式不落回上次页——TA推断崩溃页=崩溃前停留的续写页，
-      // 每次启动自动恢复同一页=死循环。安全模式强制落回主页
+      // 安全/极简模式不落回上次页（TA推断：崩溃页=上次停留的续写页=死循环）
       try {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setInt('last_tab', 0);
       } catch (_) {}
-      apiLog('🛟 安全模式：本次启动强制落回主页（不恢复上次停留页）');
     }
-    storage.writeFile('boot_state.txt', 'booting');
+    if (bootUltraMode) {
+      // v1761极简模式：安全模式也崩过=凶手在剩余加载链里，全部跳过保UI落地
+      chapters = [];
+      _setupApiCallbacks();
+      await initLogPersistence();
+      apiLog('🛟 极简模式启动（连续崩溃${crashCount}次，上次死在步骤=[$diedStep]）——'
+          '数据/设置/云同步全未加载，仅供排障；截图终端后可正常重启再试');
+      try {
+        bsFile.writeAsStringSync('ok');
+      } catch (_) {}
+      return;
+    }
+    bsStep('loadAllData');
     await loadAllData();
+    bsStep('loadSettings');
     await loadSettings();
+    bsStep('cloudSync');
     await cloudSync.init();
+    bsStep('styleProfiles');
     loadStyleProfiles(); // v944：全局风格档案（跨书，聊天迭代+创作/改编选用）
     _setupApiCallbacks();
+    bsStep('logPersistence');
     await initLogPersistence(); // v1475：日志落盘初始化+死机前日志回填
-    storage.writeFile('boot_state.txt', 'ok');
+    try {
+      bsFile.writeAsStringSync('ok');
+    } catch (_) {}
     if (bootSafeMode) {
-      apiLog('🛟 安全模式启动完成（上次启动未走完=疑似崩溃）——章节已跳过重载入；'
+      apiLog('🛟 安全模式启动完成（上次死在步骤=[$diedStep]）——章节已跳过重载入；'
           '终端回填的死机前日志可定位真凶，排障后正常重启即恢复');
     }
   }
