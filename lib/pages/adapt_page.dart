@@ -6954,9 +6954,12 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             return;
           }
           // 从AI返回提取content（JSON里的entries[0].content=场景框架两行）
-          final frameContent = _extractContentFromJson(
-            frameResult.content,
-            jsonMode: config.formatMode == 'json',
+          // v1750：裸"概述"归一（AI漂移：标签不带冒号+正文多行，世界页会掉进分镜折叠区）
+          final frameContent = PromptBuilder.normalizeSceneOverview(
+            _extractContentFromJson(
+              frameResult.content,
+              jsonMode: config.formatMode == 'json',
+            ),
           );
           if (frameContent.isEmpty) {
             _addLog('❌ 场景${si + 1}框架解析失败——停机（补生成从此场景继续）');
@@ -7399,9 +7402,12 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
           _addLog('❌ 场景${sceneIdx + 1}框架失败：${frameResult.error}');
           return;
         }
-        final frameContent = _extractContentFromJson(
-          frameResult.content,
-          jsonMode: config.formatMode == 'json',
+        // v1750：裸"概述"归一
+        final frameContent = PromptBuilder.normalizeSceneOverview(
+          _extractContentFromJson(
+            frameResult.content,
+            jsonMode: config.formatMode == 'json',
+          ),
         );
         if (frameContent.isEmpty) {
           _addLog('❌ 场景${sceneIdx + 1}框架解析失败');

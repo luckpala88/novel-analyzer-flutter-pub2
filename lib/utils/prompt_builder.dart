@@ -2145,6 +2145,53 @@ class PromptBuilder {
         '⚠️ comment必须为"弧线N：新故事标题"格式。${deduce ? "推演模式：剧情内容按新设定推演，与原著情节零重叠，但⚠️ 全书统一规则：条目与人设一律使用原著原名（人名/地名/宗派/功法/物品等所有专有名词原样保留，禁止起新名、禁止替换）——改名由名称映射表在输出层统一处理，条目里出现任何新名都是错误——推演的是事件/冲突/设定层，名称层保持原名。" : "换皮模式：按改编要求转换，结构比例对应原著。用户没给具体要求时：执行基础换皮——冲突形式/背景设定转换，但⚠️ 全书统一规则：条目与人设一律使用原著原名（人名/地名/宗派/功法/物品等所有专有名词原样保留，禁止起新名、禁止替换）——改名由名称映射表在输出层统一处理，条目里出现任何新名都是错误，句式结构与语感锚原样保留。"}';
   }
 
+  /// v1750（TA 20:14截图实锤）：场景框架"概述"归一——AI漂移把标签写成不带冒号的
+  /// 裸"概述"、正文另起多行（段间空行），世界书解析器不认=整段概述掉进"分镜/Shots 0条"
+  /// 折叠区。归一=场景块内裸"概述"行到下一个【字段】/分镜N/交手回合/场景头为止的正文
+  /// 并成一行"概述：正文"。
+  static String normalizeSceneOverview(String c) {
+    if (!c.contains('概述')) return c;
+    final sceneRe = RegExp(r'^[^\u4e00-\u9fa5\n]*场[景面]?\s*(\d+)\s*[：:】\]]');
+    final bareRe = RegExp(r'^概[述说]\s*[：:]?\s*$');
+    final stopRe = RegExp(r'^(【|分镜|场[景面]|弧线\d|(交手回合|编排|设计))');
+    final out = <String>[];
+    var changed = false;
+    var inScene = false;
+    var collecting = false;
+    final body = <String>[];
+    void flush() {
+      if (!collecting) return;
+      if (body.isNotEmpty) out.add('概述：${body.join('')}');
+      body.clear();
+      collecting = false;
+    }
+    for (final raw in c.split('\n')) {
+      final t = raw.trim();
+      if (sceneRe.hasMatch(t)) {
+        flush();
+        inScene = true;
+        out.add(raw);
+      } else if (!inScene) {
+        out.add(raw);
+      } else if (collecting) {
+        if (t.isEmpty) continue;
+        if (stopRe.hasMatch(t)) {
+          flush();
+          out.add(raw);
+        } else {
+          body.add(t);
+        }
+      } else if (bareRe.hasMatch(t)) {
+        collecting = true;
+        changed = true;
+      } else {
+        out.add(raw);
+      }
+    }
+    flush();
+    return changed ? out.join('\n') : c;
+  }
+
   /// v1745（TA 16:53定稿）：三层统一原著输入——当前弧线"分镜页"的全部内容
   /// （弧线概述+各场景概述+各分镜拍名/拍类/主题/扣题/庸笔/妙笔）。
   /// 弧线/场景/分镜三层改编的user prompt共用这一份，各层只有改编要求不同。

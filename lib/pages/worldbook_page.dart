@@ -544,6 +544,18 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
           scenes.last['inTail'] = true;
         } else if (scenes.last['inTail'] == true) {
           tail.add(raw);
+        } else if (_bareOverviewRe.hasMatch(t)) {
+          // v1750（TA截图实锤）：AI漂移写不带冒号的裸"概述"+正文另起多行，此前整段
+          // 掉进"分镜/Shots 0条"折叠区——裸概述行开启续行收集，正文并入常显概述区
+          (scenes.last['overviewLines'] as List<String>).add('概述：');
+          scenes.last['bareOv'] = true;
+        } else if (scenes.last['bareOv'] == true && t.isNotEmpty) {
+          if (t.startsWith('分镜')) {
+            scenes.last['bareOv'] = false;
+            scenes.last['lines'].add(raw);
+          } else {
+            (scenes.last['overviewLines'] as List<String>).add(t);
+          }
         } else {
           scenes.last['lines'].add(raw);
         }
@@ -924,6 +936,8 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
   }
 
   /// 尾部段落标记（场景块结束后的弧线总结：世界观/人设/冲突/伏笔等）
+  static final _bareOverviewRe = RegExp(r'^概[述说]\s*[：:]?\s*$'); // v1750
+
   bool _isTailSection(String t) {
     return RegExp(
       r'^[^\u4e00-\u9fa5\n]*(伏笔账本|弧线概述|概述|世界观设定|改编事项|人[物设]|角色|矛盾冲突|冲突|伏笔|弧线功能|不可逆变化|不可逆|情绪曲线|作者脑洞|脑洞)[：:】\]]',
