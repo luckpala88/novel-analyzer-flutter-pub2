@@ -443,6 +443,15 @@ class AppState extends ChangeNotifier {
     await _loadBookLastOpened();
     if (currentBook.isNotEmpty) _touchBookLastOpened(currentBook);
     await loadBookList();
+    if (bootSafeMode) {
+      // v1759：安全模式不落回上次页——TA推断崩溃页=崩溃前停留的续写页，
+      // 每次启动自动恢复同一页=死循环。安全模式强制落回主页
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setInt('last_tab', 0);
+      } catch (_) {}
+      apiLog('🛟 安全模式：本次启动强制落回主页（不恢复上次停留页）');
+    }
     storage.writeFile('boot_state.txt', 'booting');
     await loadAllData();
     await loadSettings();
