@@ -673,7 +673,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
-                  '🎞 场景交手回合记录：', // v1084：标签对齐分镜页（v1218改名）
+                  '🎞 场景设计：', // v1758：交手回合废除，此槽现只承接设计段（存量交手回合行兼容渲染）
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,

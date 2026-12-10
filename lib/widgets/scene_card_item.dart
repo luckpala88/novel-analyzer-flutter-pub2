@@ -14,7 +14,6 @@ class SceneCardItem extends StatefulWidget {
   final VoidCallback? onView; // 切片查看
   final VoidCallback? onCutResume; // v462：从此场景剪断重扫
   final VoidCallback? onRegenSummary; // v819：单场景概述重生成（切片重喂，边界/弧线不动）
-  final VoidCallback? onAnalyzeChoreo; // v901：场景内分镜交手回合分析（拆分镜后可用，v1218原"编排"）
   final Widget? trailing; // 行1右侧自定义区（默认分镜状态徽章）
   // v1249：scenePurpose参数废除（逐场景目的删，因果链概述承担）——字段保留兼容既有调用签名
   final String scenePurpose;
@@ -26,7 +25,6 @@ class SceneCardItem extends StatefulWidget {
     this.onView,
     this.onCutResume,
     this.onRegenSummary,
-    this.onAnalyzeChoreo,
     this.trailing,
     this.scenePurpose = '',
   });
@@ -71,7 +69,6 @@ class _SceneCardItemState extends State<SceneCardItem> {
     final onView = widget.onView;
     final onCutResume = widget.onCutResume;
     final onRegenSummary = widget.onRegenSummary;
-    final onAnalyzeChoreo = widget.onAnalyzeChoreo;
     final trailing = widget.trailing;
     final hasShots = scene.shots.isNotEmpty;
     // v1028同款：展开期间逐帧实测内容高度（收起时按此精确回退滚动位置）
@@ -296,22 +293,6 @@ class _SceneCardItemState extends State<SceneCardItem> {
                 ),
               ),
               const SizedBox(width: 4),
-              // v901：交手回合分析（拆分镜后可用，v1218原"编排"）
-              if (onAnalyzeChoreo != null && hasShots)
-                GestureDetector(
-                  onTap: onAnalyzeChoreo,
-                  child: const Padding(
-                    padding: EdgeInsets.symmetric(horizontal: 5),
-                    child: Text(
-                      '🧠 交手回合',
-                      style: TextStyle(
-                        fontSize: 10,
-                        color: Color(0xFFB45309),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                ),
               // v1677：重概述按钮废除（用户裁决：没什么用了）——v819单场景概述重生成
               // 回滚=解注释下方块+调用点scene_page传参
               // if (onRegenSummary != null)

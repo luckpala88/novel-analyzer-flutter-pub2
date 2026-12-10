@@ -540,7 +540,6 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                                 // ).then((_) {
                                 //   if (mounted) setState(() {});
                                 // }),
-                                onAnalyzeChoreo: null,
                               ),
                             ),
                             Positioned(

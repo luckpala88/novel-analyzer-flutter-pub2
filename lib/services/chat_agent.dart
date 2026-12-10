@@ -27,7 +27,7 @@ const String agentToolDoc = '''
 5. {"tool":"query_worldbook","args":{"keyword":"关键词"}} —— 世界书条目检索（返回命中条目名与摘要）
 6. {"tool":"start_batch_shots"} —— 启动批量拆分镜（全部已划分未拆场景；需用户确认；长任务，去分镜页盯终端进度）
 7. {"tool":"write_scene","args":{"arc":1,"scene":1}} —— 创作指定弧线第N个场景的续写正文（需用户确认；前提：世界书已有该场景条目；长任务，正文写到创作页）
-8. {"tool":"verify_data","args":{"target":"choreo","arc":210}} —— 数据诊断（只读）：target=choreo查交手回合字段落库情况（弧线总纲+逐场景统计，可带arc过滤单条弧线）；target=trick查手法维度（已拆分镜中trick非空的镜数统计，可带arc过滤）——用于验证新版本功能是否落库。注意：choreo/trick分别是"生成弧线(分组)"和"拆分镜"步骤的产物，重扫场景不会产生它们；choreo缺失应重新分组，trick缺失应重拆分镜
+8. {"tool":"verify_data","args":{"target":"trick","arc":210}} —— 数据诊断（只读）：target=trick查镜内表述字段落库情况（弧线总纲+逐场景统计，可带arc过滤单条弧线）；target=trick查手法维度（已拆分镜中trick非空的镜数统计，可带arc过滤）——用于验证新版本功能是否落库。注意：choreo/trick分别是"生成弧线(分组)"和"拆分镜"步骤的产物，重扫场景不会产生它们；choreo缺失应重新分组，trick缺失应重拆分镜
 9. {"tool":"save_adapt_req","args":{"layer":"arc","arc":3,"requirement":"聊定的改编设定全文"}} —— 把聊定的改编设定写入用户改编设定（需用户确认）。layer="arc"写弧线改编设定；layer="scene"另带"scene":M写场景改编设定（写什么）；layer="shot"另带"scene":M写分镜改编设定（怎么写：节奏/语感/详略/庸笔妙笔，情节内容不在此层定）。续写页讨论另用：layer="continue_arc"写全局续写方向AI稿；layer="continue_scene"带"scene":M写弧线M的新场景规划AI稿；layer="continue_shot"带"scene":M写弧线M场景M分镜规划草稿。requirement=纯要求文本，禁止夹带客套/解释/讨论过程
 10. {"tool":"get_styles","args":{"name":"作家名"}} —— 个人风格档案（只读）：无name=列全部档案清单；有name=返回该档案全文。档案=某位"作家"的写作风格记忆（文风/句式/trick偏好/讲法习惯），创作/改编/二创页可选用来注入
 11. {"tool":"collect_style"} —— 汇总当前书表述层语料（只读）：弧线目的样本+逐场景目的样本+trick维度样本+文风DNA+用户全局要求（v1205）——供你总结/完善风格档案的素材
@@ -335,27 +335,6 @@ Future<AgentToolResult> runTool(AppState state, String tool,
       // v883b：数据诊断（只读）——验证类测试交给agent：字段是否落库一查便知
       final target = (args['target'] ?? '').toString();
       final arcFilter = (args['arc'] as num?)?.toInt();
-      if (target == 'choreo') {
-        final lines = <String>[];
-        var withChoreo = 0, totalScenes = 0;
-        for (final a in state.allArcs) {
-          if (arcFilter != null && a.number != arcFilter) continue;
-          // v1249：弧线总纲行废除（目的层删）——编排策略由弧线概述因果链承担
-          final an = state.arcAnalyses[a.number.toString()];
-          final scenes = an?.scenes ?? const [];
-          for (final sc in scenes) {
-            totalScenes++;
-            if (sc.choreo.isNotEmpty) withChoreo++;
-          }
-          lines.add('弧线${a.number}「${a.title}」交手回合: ${scenes.where((s2) => s2.choreo.isNotEmpty).length}/${scenes.length}个场景有');
-        }
-        if (lines.isEmpty) {
-          return AgentToolResult(tool, true,
-              '未找到弧线${arcFilter ?? ""}（get_arcs核对编号）');
-        }
-        return AgentToolResult(tool, true,
-            '交手回合落库诊断：$totalScenes个场景中$withChoreo个有choreo\n${lines.join('\n')}');
-      }
       if (target == 'trick') {
         var withTrick = 0, totalShots = 0;
         final perArc = <String>[];
@@ -377,7 +356,7 @@ Future<AgentToolResult> runTool(AppState state, String tool,
             'trick落库诊断：$totalShots镜中$withTrick镜有\n${perArc.join('\n')}');
       }
       return AgentToolResult(
-          tool, false, '未知target：$target（可选choreo/trick）');
+          tool, false, '未知target：$target（可选trick）');
     case 'write_scene':
       final arc = (args['arc'] as num?)?.toInt() ?? 0;
       final sc = ((args['scene'] as num?)?.toInt() ?? 1) - 1; // UI场景号1基→0基
@@ -421,10 +400,6 @@ Future<AgentToolResult> runTool(AppState state, String tool,
         final an = state.arcAnalyses[a.number.toString()];
         for (final sc in an?.scenes ?? const <Scene>[]) {
           if (sampleN >= 4) break;
-          if (sc.choreo.isNotEmpty) {
-            buf.add('【交手回合样本】弧线${a.number}${sc.name}：${sc.choreo.length > 200 ? sc.choreo.substring(0, 200) : sc.choreo}');
-            sampleN++;
-          }
           for (final sh in sc.shots) {
             if (sampleN >= 4) break;
             if (sh.trick.isNotEmpty) {
@@ -448,7 +423,7 @@ Future<AgentToolResult> runTool(AppState state, String tool,
       }
       if (buf.isEmpty) {
         return AgentToolResult(tool, true,
-            '当前书暂无表述层语料（交手回合/trick/文风DNA均空）——先拆分镜或跑交手回合分析');
+            '当前书暂无表述层语料（trick/文风DNA均空）——先拆分镜或跑交手回合分析');
       }
       return AgentToolResult(tool, true,
           '语料汇总（${buf.length}段，供总结风格档案）：\n${buf.join('\n\n')}');

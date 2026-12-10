@@ -116,8 +116,6 @@ class _AnalysisPageState extends State<AnalysisPage>
   // 展开的场景分镜 key: "arcKey_sceneIdx"（持久化到ui_state，重启恢复）
   Set<String> _expandedShots = {};
   final Set<String> _sceneListOpen = {}; // v1168：场景列表折叠头（分镜页对齐弧线页v1023样式）
-  // v1006：场景交手回合记录折叠态（默认折叠，持久化到ui_state）
-  Set<String> _choreoExpanded = {};
   // v1020：交手回合块标题行Key表——折叠/展开后锚定视线用
   final Map<String, GlobalKey> _choreoHeaderKeys = {};
   GlobalKey _choreoKey(String k) =>
@@ -152,10 +150,6 @@ class _AnalysisPageState extends State<AnalysisPage>
       if (saved is List) {
         _expandedShots = saved.map((e) => e.toString()).toSet();
       }
-      final saved2 = AppState.instance.uiGet('analysis', 'choreoExpanded');
-      if (saved2 is List) {
-        _choreoExpanded = saved2.map((e) => e.toString()).toSet();
-      }
       _restoredUi = true;
     } catch (_) {
       _restoredUi = true;
@@ -168,11 +162,6 @@ class _AnalysisPageState extends State<AnalysisPage>
       'analysis',
       'expandedShots',
       _expandedShots.toList(),
-    );
-    AppState.instance.uiSet(
-      'analysis',
-      'choreoExpanded',
-      _choreoExpanded.toList(),
     );
   }
 
@@ -523,109 +512,6 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
   }
 
 
-
-  /// v919：场景交手回合记录显示块（标题+边框+四要素分行）
-  /// v1006：默认折叠——点标题行展开/收起，状态持久化（对齐分镜折叠v947b）
-  List<Widget> _buildSceneChoreoBlock(Scene scene, String foldKey) {
-    final paras = scene.choreo
-        .split('\n')
-        .map((p) => p.trim())
-        .where((p) => p.isNotEmpty)
-        .toList();
-    if (paras.isEmpty) return [];
-    final isExpanded = _choreoExpanded.contains(foldKey);
-    return [
-      Padding(
-        padding: const EdgeInsets.only(top: 6, right: 4),
-        child: Container(
-          width: double.infinity,
-          padding: const EdgeInsets.all(10),
-          decoration: BoxDecoration(
-            color: const Color(0xFFB45309).withOpacity(0.06),
-            borderRadius: BorderRadius.circular(8),
-            border: Border.all(
-              color: const Color(0xFFB45309).withOpacity(0.35),
-            ),
-          ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTap: () {
-                  setState(() {
-                    if (isExpanded) {
-                      _choreoExpanded.remove(foldKey);
-                    } else {
-                      _choreoExpanded.add(foldKey);
-                    }
-                  });
-                  _saveUiState();
-                    // v1020：折叠/展开后视线锚回标题行（防跳到内容底部）
-                    WidgetsBinding.instance.addPostFrameCallback((_) {
-                      final hctx = _choreoKey(foldKey).currentContext;
-                      if (hctx != null) {
-                        Scrollable.ensureVisible(hctx,
-                            alignment: 0.0,
-                            duration: const Duration(milliseconds: 150));
-                      }
-                    });
-
-                },
-                child: KeyedSubtree(key: _choreoKey(foldKey), child: Row(
-                  children: [
-                    Text(isExpanded ? '▾' : '▸',
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFB45309),
-                        )),
-                    const SizedBox(width: 4),
-                    const Expanded(
-                      child: Text('🎞 场景交手回合记录',
-                          style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: Color(0xFFB45309),
-                          )),
-                    ),
-                  ],
-                ),),              ),
-              if (isExpanded) ...[
-                const SizedBox(height: 6),
-                for (var i = 0; i < paras.length; i++) ...[
-                  if (i > 0) const SizedBox(height: 4),
-                  Text(paras[i],
-                      style: TextStyle(
-                        fontSize: 11.5,
-                        height: 1.5,
-                        color: V469Style.textSec,
-                      )),
-                ],
-                // v1008：长内容底部收起键——浏览到尾不用滚回顶部
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () {
-                    setState(() => _choreoExpanded.remove(foldKey));
-                    _saveUiState();
-                  },
-                  child: const Padding(
-                    padding: EdgeInsets.only(top: 6),
-                    child: Text('▲ 收起',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFFB45309),
-                        )),
-                  ),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
-    ];
-  }
 
   /// v894/v918：弧线目的显示块——边框容器+分行（段间距；v1209总目的）
   /// v1016：默认折叠——点标题行展开/收起+底部收起键，状态持久化（对齐场景块v1006）
@@ -1227,10 +1113,7 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                 ],
               ),
             ),
-          // v919：场景交手回合记录（🧠分析交手回合产出，标题+边框+四要素分行）
-          if (analyzedScene?.choreo.isNotEmpty == true) ...[
-            ..._buildSceneChoreoBlock(analyzedScene!, '${foldKey}_choreo'),
-          ],
+
           // v947b：折叠键独立行（分镜1上方——不跟场景标题挤按钮行，对齐世界书页v946）
           if (hasShots)
             GestureDetector(
@@ -1567,11 +1450,6 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
           '场景${an.scenes.indexOf(sc) + 1}：${sc.name}（${sc.chapterRange}${sc.arcBeatClass.isNotEmpty ? '·${sc.arcBeatClass}' : ''}）',
         );
         if (sc.summary.isNotEmpty) sb.writeln('概述：${sc.summary}');
-        // v1084：场景级交手回合——标签对齐分镜页（场景交手回合记录），
-        // 多行合并单行（按行解析的第二行起会掉进分镜折叠）
-        if (sc.choreo.isNotEmpty) {
-          sb.writeln('场景交手回合记录：${sc.choreo.trim().replaceAll('\n', ' ')}');
-        }
         for (var i = 0; i < sc.shots.length; i++) {
           final sh = sc.shots[i];
           // v1307：字段分镜一行制——"分镜N：意外1"（旧九维度行废除，空维度
@@ -1813,11 +1691,6 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
           '场景${an.scenes.indexOf(sc) + 1}：${sc.name}（${sc.chapterRange}${sc.arcBeatClass.isNotEmpty ? '·${sc.arcBeatClass}' : ''}）',
         );
         if (sc.summary.isNotEmpty) sb.writeln('概述：${sc.summary}');
-        // v1084：场景级交手回合——标签对齐分镜页（场景交手回合记录），
-        // 多行合并单行（按行解析的第二行起会掉进分镜折叠）
-        if (sc.choreo.isNotEmpty) {
-          sb.writeln('场景交手回合记录：${sc.choreo.trim().replaceAll('\n', ' ')}');
-        }
         for (var i = 0; i < sc.shots.length; i++) {
           final sh = sc.shots[i];
           // v1307：字段分镜一行制（同直写条目）

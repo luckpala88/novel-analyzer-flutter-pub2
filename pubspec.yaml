@@ -1,7 +1,7 @@
 name: novel_analyzer
 description: "网文拆解器 - Flutter版"
 publish_to: 'none'
-version: 1.0.1757+1757
+version: 1.0.1758+1758
 
 environment:
   sdk: ^3.13.0

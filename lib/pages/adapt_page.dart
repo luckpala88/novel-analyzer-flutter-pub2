@@ -229,23 +229,6 @@ class _AdaptPageState extends State<AdaptPage>
     return out.join('\n');
   }
 
-  /// v936：场景交手回合段代码级兜底（v1218原"编排段"）——v1249：scene_choreos串源
-  /// 废除（目的层删），唯一数据源=Scene.choreo（拆分镜详版）
-  String _ensureSceneChoreo(String frameContent, String sceneChoreo,
-      int sceneIdx) {
-    final c = sceneChoreo.trim();
-    // v1218：AI按新prompt写"交手回合："段，存量路径兼容"编排："
-    if (frameContent.contains('交手回合：') || frameContent.contains('编排：')) {
-      _addLog('🔍 交手回合自检｜AI已写交手回合段，无需兜底');
-      return frameContent;
-    }
-    if (c.isEmpty) {
-      _addLog('⛔ 交手回合自检｜Scene.choreo为空——该场景无交手回合数据（先跑"分析交手回合"或重新扫描）');
-      return frameContent;
-    }
-    _addLog('↩ 场景${sceneIdx + 1}：AI漏写交手回合段，代码级补入（${c.length}字，来源：Scene.choreo）');
-    return '${frameContent.trimRight()}\n交手回合：$c';
-  }
 
 
   /// 弧线条目content追加场景框架（插到九件套【世界观设定】前）
@@ -457,14 +440,6 @@ class _AdaptPageState extends State<AdaptPage>
         newContent = '$newContent$chapterSuffix';
       }
     }
-    // v940：交手回合行同概述一样保留——v936/v937已落库进场景块，但本函数
-    // 重写块时只搬概述行+场景头，"编排：/交手回合："行被丢弃（用户实测：改编分镜后
-    // 场景块交手回合段消失）。行从旧块搬进新块（概述行后）
-    // v1218：段名"交手回合："（新）与"编排："（存量）都要认
-    final oldChoreo = RegExp(
-      r'^(交手回合|编排)[：:].*$',
-      multiLine: true,
-    ).firstMatch(oldBlock)?.group(0);
     final hasSummary = RegExp(
       r'^概[述说][：:]',
       multiLine: true,
@@ -484,26 +459,6 @@ class _AdaptPageState extends State<AdaptPage>
             : '${newContent.substring(0, firstNl + 1)}'
                   '$sumLine\n'
                   '${newContent.substring(firstNl + 1)}';
-      }
-    }
-    // v940续：交手回合行写回——新块无该段且旧块有时，插到概述行后
-    // （世界书页v938渲染该行常显，分镜层后续重读它执行）
-    if (oldChoreo != null &&
-        oldChoreo.trim().isNotEmpty &&
-        !RegExp(r'^(交手回合|编排)[：:]', multiLine: true).hasMatch(newContent)) {
-      final firstNl = newContent.indexOf('\n');
-      if (firstNl > 0) {
-        final firstLineEnd = newContent.indexOf('\n', firstNl + 1);
-        // 插到场景头+概述行之后（概述行存在则在其后，否则在头行后）
-        final insertAt = (firstLineEnd > 0 &&
-                RegExp(r'^概[述说][：:]', multiLine: true)
-                    .hasMatch(newContent.substring(firstNl + 1)))
-            ? firstLineEnd + 1
-            : firstNl + 1;
-        newContent =
-            '${newContent.substring(0, insertAt)}${oldChoreo.trim()}\n${newContent.substring(insertAt)}';
-      } else {
-        newContent = '$newContent\n${oldChoreo.trim()}';
       }
     }
     entry.content = TextCleaner.stripDecorativeEmoji('$head$newContent\n$tail');
@@ -3256,20 +3211,20 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
   }
 
 
-  /// v922：相邻场景交手回合样本（分镜规划讲法对齐用）——取本弧线最后一个
-  /// 有choreo的场景的策略 + 该场景前2镜的trick
+  /// v922：相邻场景镜内表述样本（分镜规划讲法对齐用）——v1758交手回合废除，
+  /// 样本=本弧线最后一个有分镜的场景的前3镜trick
   String _continueShotPlanSample(AppState state, String arcKey) {
     final an = state.arcAnalyses[arcKey];
     Scene? sample;
     for (final sc in (an?.scenes ?? const <Scene>[]).reversed) {
-      if (sc.choreo.isNotEmpty && sc.shots.isNotEmpty) {
+      if (sc.shots.isNotEmpty) {
         sample = sc;
         break;
       }
     }
     if (sample == null) {
       for (final sc in state.globalScenes.reversed) {
-        if (sc.choreo.isNotEmpty && sc.shots.isNotEmpty) {
+        if (sc.shots.isNotEmpty) {
           sample = sc;
           break;
         }
@@ -3280,14 +3235,11 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
       for (final sh in sample.shots.take(3))
         if (sh.trick.isNotEmpty) sh.trick,
     ];
+    if (tricks.isEmpty) return '';
     final buf = StringBuffer();
-    buf.writeln('场景「${sample.name}」交手回合：');
-    buf.writeln(sample.choreo);
-    if (tricks.isNotEmpty) {
-      buf.writeln('该场景前几镜的镜内表述策略：');
-      for (final t in tricks) {
-        buf.writeln('- $t');
-      }
+    buf.writeln('场景「${sample.name}」前几镜的镜内表述策略：');
+    for (final t in tricks) {
+      buf.writeln('- $t');
     }
     return buf.toString();
   }
@@ -4426,7 +4378,6 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
               '场景${i + 1}：${e.name}',
               if (e.summary.isNotEmpty) e.summary,
               if (e.changes.isNotEmpty) '变化：${e.changes}',
-              if (e.choreo.isNotEmpty) '交手回合：${e.choreo}',
             ];
             sb2.writeln(parts.join('｜'));
           }
@@ -6476,181 +6427,6 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
   }
 
   /// 单弧线生成内部（v468 generateWorldBookForArcInternal）
-  /// v621：故事圣经生命周期——无圣经=从首弧线条目提炼初版；有圣经=本弧线新事实增量合并。
-  /// 同时维护一条constant世界书条目（创作端全程注入防漂移）。失败只告警不阻塞生成主流程
-  Future<void> _updateStoryBible(
-    AppState state,
-    int arcNumber,
-    String arcEntryRaw,
-  ) async {
-    try {
-      final wb = state.worldBook!;
-      final existed = wb.adaptBible.trim().isNotEmpty;
-      // 弧线条目输出可能是WB JSON包装，剥出content再喂
-      final config = state.getApiConfig('wb');
-      var arcEntry = arcEntryRaw.trim();
-      try {
-        final parsed = _extractContentFromJson(arcEntry, jsonMode: config.formatMode == 'json');
-        if (parsed.isNotEmpty) arcEntry = parsed;
-      } catch (_) {}
-      dynamic result; // v627混合制：初始化/更新两分支共用
-      if (existed) {
-        // v626：回流校正——实际改编结果滚入全书总结
-        result = await state.api.callApi(
-          task: '世界书更新',  // v824任务级反馈
-          systemPrompt: PromptBuilder.buildBibleUpdateSystemPrompt(),
-          userPrompt: PromptBuilder.buildBibleUpdateUserPrompt(
-            bible: wb.adaptBible,
-            arcNumber: arcNumber.toString(),
-            arcEntry: arcEntry,
-          ),
-          apiConfig: config,
-        );
-      } else {
-        // v627：混合制初版——原著圣经（无则先提炼）按全局要求换皮推演
-        if (wb.originalBible.trim().isEmpty) {
-          final digestBuf = StringBuffer();
-          state.completedArcs.forEach((a) {
-            final an = state.arcAnalyses[a.number.toString()];
-            if (an == null) return;
-            digestBuf.writeln('## 弧线${a.number}：${a.title}');
-            digestBuf.writeln('概述：${an.arcSummary}');
-            for (final sc in an.scenes) {
-              digestBuf.writeln('- 场景「${sc.name}」：${sc.summary}');
-            }
-            digestBuf.writeln();
-          });
-          final obResult = await state.api.callApi(
-            systemPrompt: PromptBuilder.buildOriginalBibleSystemPrompt(),
-            userPrompt: PromptBuilder.buildOriginalBibleUserPrompt(
-              arcsDigest: digestBuf.toString(),
-            ),
-            apiConfig: config,
-          );
-          var ob = obResult.isSuccess
-              ? _biblePlainText(TextCleaner.normalizeAiOutput(
-                  obResult.content,
-                  jsonMode: config.formatMode == 'json',
-                ).trim())
-              : '';
-          if (ob.isNotEmpty) {
-            wb.originalBible = ob;
-            // v628：原著圣经也落constant条目（世界书列表可见可编辑）
-            const obUid = 'original_bible';
-            final oldOb = wb.entries[obUid];
-            wb.entries[obUid] = WBEntry(
-              uid: obUid,
-              key: oldOb?.key ?? '原著圣经',
-              comment: '原著圣经（因果链担保人，静态）',
-              content: ob,
-              constant: true,
-              selective: false,
-              disable: false,
-              order: 2,
-            );
-            state.saveWorldBook();
-            _addLog('✓ 原著圣经已提炼（${ob.length}字，静态不动，改编因果的担保人）');
-          } else {
-            _addLog('⚠️ 原著圣经提炼失败：${obResult.error}（退化为无担保推演，继续）');
-          }
-        }
-        result = await state.api.callApi(
-          systemPrompt: PromptBuilder.buildBibleFromOriginalSystemPrompt(),
-          userPrompt: PromptBuilder.buildBibleFromOriginalUserPrompt(
-            originalBible: wb.originalBible.trim().isEmpty
-                ? '（原著圣经缺失，按改编设定自行推导，因果链自行担保）'
-                : wb.originalBible,
-            globalReq: wb.requirements,
-          ),
-          apiConfig: config,
-        );
-      }
-      if (!result.isSuccess) {
-        _addLog('⚠️ 故事圣经${existed ? '更新' : '初始化'}失败：${result.error}（不阻塞，继续生成）');
-        return;
-      }
-      var bible = TextCleaner.normalizeAiOutput(
-        result.content,
-        jsonMode: config.formatMode == 'json',
-      ).trim();
-      bible = _biblePlainText(bible); // v621b：json模式模型被迫吐JSON对象→拍平成纯文本
-      if (bible.isEmpty) {
-        _addLog('⚠️ 故事圣经${existed ? '更新' : '初始化'}结果为空（不阻塞，继续生成）');
-        return;
-      }
-      wb.adaptBible = bible;
-      // constant条目（创作端/导出ST全程注入）
-      const bibleUid = 'story_bible';
-      final oldEntry = wb.entries[bibleUid];
-      wb.entries[bibleUid] = WBEntry(
-        uid: bibleUid,
-        key: oldEntry?.key ?? '故事圣经',
-        comment: '全书故事圣经',
-        content: bible,
-        constant: true,
-        selective: false,
-        disable: false,
-        order: 1,
-      );
-      state.saveWorldBook();
-      state.refresh();
-      _addLog('✓ 故事圣经已${existed ? '合并弧线$arcNumber新事实' : '初始化'}（${bible.length}字，已写入世界书条目）');
-    } catch (e) {
-      _addLog('⚠️ 故事圣经维护异常：$e（不阻塞，继续生成）');
-    }
-  }
-
-  /// v621b：圣经结果JSON兜底——json模式(response_format)会逼模型把圣经输出成
-  /// {"全书基调":"…","人物映射":[…]}这类JSON对象。处理：{"content":…}包装→取content；
-  /// 其余JSON对象/数组→递归拍平成"键：值"纯文本行；已纯文本→原样返回
-  String _biblePlainText(String raw) {
-    var t = raw.trim();
-    // v725：伪JSON壳遗留的字面\n解码+外层引号壳剥离（用户截图实证：
-    // 圣经整段\"开头+\n\n满天飞不分段——normalize的salvage路径漏解码）
-    t = TextCleaner.decodeLiteralNewlines(t);
-    t = TextCleaner.stripWrapQuotes(t).trim();
-    if (t.startsWith('```')) {
-      t = t.replaceFirst(RegExp(r'^```\w*\n?'), '').replaceFirst(RegExp(r'```$'), '').trim();
-    }
-    if (!t.startsWith('{') && !t.startsWith('[')) return t;
-    try {
-      final decoded = jsonDecode(t);
-      String flatten(dynamic node, String indent) {
-        final buf = StringBuffer();
-        if (node is Map) {
-          node.forEach((k, v) {
-            if (v is Map || v is List) {
-              buf.writeln('$indent$k：');
-              buf.write(flatten(v, '$indent  '));
-            } else {
-              buf.writeln('$indent$k：${v.toString().trim()}');
-            }
-          });
-        } else if (node is List) {
-          for (final v in node) {
-            if (v is Map || v is List) {
-              buf.write(flatten(v, '$indent- '));
-              if (v is Map) buf.writeln();
-            } else {
-              buf.writeln('$indent- ${v.toString().trim()}');
-            }
-          }
-        } else {
-          buf.writeln('$indent${node.toString().trim()}');
-        }
-        return buf.toString();
-      }
-
-      if (decoded is Map && decoded['content'] is String && (decoded['content'] as String).trim().length > 20) {
-        return _biblePlainText((decoded['content'] as String).trim());
-      }
-      final flat = flatten(decoded, '').trim();
-      return flat.isEmpty ? t : flat;
-    } catch (_) {
-      return t; // 非法JSON（纯文本碰巧{开头）原样返回
-    }
-  }
-
   /// v214 incremental=true：弧线内增量——总结条目存在则跳过阶段A；
   /// 场景块已有分镜则整场景跳过；有框架无分镜只做填充（省API）
   Future<void> _generateForArcInternal(
@@ -6852,12 +6628,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         // 世界观10体系校验补齐（AI砍尾部兜底）
         _ensureWorldbuildingSystems(state, arcKey);
         state.saveWorldBook();
-        // v621：故事圣经——弧线1初始化/弧线N+增量回流（失败不阻塞主流程，只告警）
-        await _updateStoryBible(
-          state,
-          arc.number,
-          sumResult.content,
-        );
+        // v1747/v1758：故事圣经改编链停用（二手总结与前情提要打架，TA裁决）——不再生成原著/故事圣经
         if (layer == 'arc') {
           // v570：弧线层到此为止——条目重写已级联清空场景/分镜段
           _addLog('✓ 弧线${arc.number}概述重改编完成（场景/分镜段已级联清空，请到下层重生成）');
@@ -7061,10 +6832,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
           final mergedFrame = _appendSceneToArcEntry(
             state,
             arcKey,
-            _ensureSceneChoreo(
-                frameContent,
-                (scene.choreo ?? '').toString(),
-                si),
+            frameContent,
           );
           if (!mergedFrame) {
             _addLog('❌ 场景${si + 1}框架追加失败（弧线条目未找到）——停机');
@@ -7505,10 +7273,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         final mergedFrame = _appendSceneToArcEntry(
             state,
             arcKey,
-            _ensureSceneChoreo(
-                frameContent,
-                (scenes[sceneIdx].choreo ?? '').toString(),
-                sceneIdx));
+            frameContent);
         if (!mergedFrame) {
           _addLog('❌ 场景${sceneIdx + 1}框架追加失败，终止');
           return;
