@@ -429,19 +429,32 @@ class AppState extends ChangeNotifier {
   String generationMessage = '';
 
   /// 初始化
+  // v1759：启动安全模式——boot心跳文件上一次留'booting'未走完=上次启动疑似
+  // 崩溃（v1758实证：TA手机启动转圈后进程被杀，嫌疑=大书chapters.json解析内存压力）
+  // 本次启动跳过章节解析等重载入，UI先落地，死机前日志经回填进终端供定位
+  bool bootSafeMode = false;
+
   Future<void> init() async {
     await storage.init();
+    storage.errorLog = apiLog; // v857：写盘异常透传终端（提前——心跳文件写入也要透传）
+    // v1759：读上次boot状态（必须在写'booting'之前）
+    bootSafeMode = storage.readFile('boot_state.txt') == 'booting';
     currentBook = storage.currentBook;
     await _loadBookLastOpened();
     if (currentBook.isNotEmpty) _touchBookLastOpened(currentBook);
     await loadBookList();
+    storage.writeFile('boot_state.txt', 'booting');
     await loadAllData();
     await loadSettings();
     await cloudSync.init();
     loadStyleProfiles(); // v944：全局风格档案（跨书，聊天迭代+创作/改编选用）
-    storage.errorLog = apiLog; // v857：写盘异常透传终端
     _setupApiCallbacks();
     await initLogPersistence(); // v1475：日志落盘初始化+死机前日志回填
+    storage.writeFile('boot_state.txt', 'ok');
+    if (bootSafeMode) {
+      apiLog('🛟 安全模式启动完成（上次启动未走完=疑似崩溃）——章节已跳过重载入；'
+          '终端回填的死机前日志可定位真凶，排障后正常重启即恢复');
+    }
   }
 
   /// v1475：日志文件初始化——启动时读回api_log.txt尾部200条（死机前日志不丢）
@@ -1042,6 +1055,11 @@ class AppState extends ChangeNotifier {
     // v222诊断：切书加载全链路日志（真机定位"切换后0章"）
     debugPrint('[Load] currentBook="$currentBook" bookPath="$p" baseDir=${storage.basePath}');
 
+    if (bootSafeMode) {
+      // v1759：安全模式——跳过章节Isolate解析（大头内存/CPU），其余账本照常（都很小）
+      apiLog('🛟 安全模式：章节解析已跳过（$currentBook）——扫描/阅读等功能等正常重启后恢复');
+      chapters = [];
+    } else {
     // 加载章节（v221：解析失败不再静默清空——大文件写入中断产生截断JSON时，
     // 按栈式修复救回完整前缀部分并报警。用户案例：chapters.json 9MB切书后
     // "消失"但弧线还在=解析失败被chapters=[]吞掉）
@@ -1068,6 +1086,7 @@ class AppState extends ChangeNotifier {
         saveChapters();
       }
     }
+    } // v1759安全模式else收尾
 
     // v455：加载全局场景流——必须无条件（此前误放arc_scan.json块内，
     // 没扫过旧弧线的书永不加载=重启场景流清空大bug）
