@@ -65,16 +65,21 @@ jobs:
           # v497：镜像仓编译时注入更新token（源码存占位符，token走secret）
           sed -i "s/__UPD_TOKEN__/${{ secrets.UPD_TOKEN }}/g; s/__UPD_TOKEN_OLD__/${{ secrets.UPD_TOKEN_OLD }}/g" lib/pages/home_page.dart
           grep -c "__UPD_TOKEN" lib/pages/home_page.dart && echo "⚠ 占位符残留" || echo "✓ token注入完成"
-          # v505：APP内版本常量自动同步pubspec build号（v500后忘递增，更新判断失效）
+          # v505：版本自动同步pubspec build号——v1757改打AppVersion单源文件
+          # （home_page已单源化引用AppVersion，旧sed的[0-9]*对字母值匹配零个
+          # 数字=空替换出语法错，v1755/v1756两tag编译失败实证）
           BUILD=$(grep -oP 'version:\s*1\.0\.\d+\+\K\d+' pubspec.yaml)
-          sed -i "s/static const int _appVersion = [0-9]*/static const int _appVersion = $BUILD/" lib/pages/home_page.dart
-          grep -o "static const int _appVersion = [0-9]*" lib/pages/home_page.dart
+          sed -i "s/static const int build = [0-9]*/static const int build = $BUILD/" lib/utils/app_version.dart
+          sed -i "s/static const String v = '[0-9]*'/static const String v = '$BUILD'/" lib/utils/app_version.dart
+          grep -o "static const int build = [0-9]*" lib/utils/app_version.dart
+          grep -o "static const String v = '[0-9]*'" lib/utils/app_version.dart
 
       - name: Build APK
         run: |
-          # v859：同步APP内显示版本号（此前只有build-windows有此步，Android包内部版本号永远停在505）
-          sed -i "s/static const int _appVersion = [0-9]*/static const int _appVersion = ${GITHUB_REF_NAME#v}/" lib/pages/home_page.dart
-          grep -o "static const int _appVersion = [0-9]*" lib/pages/home_page.dart
+          # v859：同步APP内显示版本号——v1757改打AppVersion单源（理由同上）
+          sed -i "s/static const int build = [0-9]*/static const int build = ${GITHUB_REF_NAME#v}/" lib/utils/app_version.dart
+          sed -i "s/static const String v = '[0-9]*'/static const String v = '${GITHUB_REF_NAME#v}'/" lib/utils/app_version.dart
+          grep -o "static const int build = [0-9]*" lib/utils/app_version.dart
           flutter pub get
           # v1008b：runner偶发挂死（NDK/gradle下载卡死，v1004-v1008多版实证）
           # ——首次构建25分钟超时则杀掉重试一次，防整体卡死90分钟

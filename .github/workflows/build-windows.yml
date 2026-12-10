@@ -44,9 +44,11 @@ jobs:
           $left = (Select-String -Path $f -Pattern '__UPD_TOKEN' -AllMatches).Matches.Count
           if ($left -gt 0) { Write-Host "!! placeholder left: $left"; exit 1 }
           Write-Host "token injected"
-          # v505对齐：_appVersion同步pubspec build号
+          # v505对齐：版本同步pubspec build号——v1757改打AppVersion单源文件
           $v = (Select-String -Path "pubspec.yaml" -Pattern '^version:\s*1\.0\.(\d+)\+').Matches.Groups[1].Value
-          (Get-Content $f -Raw) -replace 'static const int _appVersion = \d+', "static const int _appVersion = $v" | Set-Content $f -NoNewline -Encoding utf8NoBOM
+          $av = "lib/utils/app_version.dart"
+          (Get-Content $av -Raw) -replace 'static const int build = \d+', "static const int build = $v" | Set-Content $av
+          (Get-Content $av -Raw) -replace "static const String v = '\d+'", "static const String v = '$v'" | Set-Content $av
           Write-Host "_appVersion synced=$v"
 
       # 缓存CMake/VS中间产物：首次慢（35-60min），第2轮起~10min
