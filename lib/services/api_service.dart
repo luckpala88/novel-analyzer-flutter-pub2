@@ -48,6 +48,14 @@ String _httpErrorMessage(int statusCode, String errShort, String requestBody) {
         '若反复出现：①减小步进章节数 ②换Gemini官方直连端点 ③换时段。原始错误：$errShort';
   }
   if (statusCode == 503) {
+    // v1748：中转侧"执行器未连接"不是模型过载（TA 17:49实测playground_executor_unavailable被
+    // 误报成过载=误导用户干等）——两种病分开报
+    if (errShort.contains('executor_unavailable') ||
+        errShort.contains('Playground') ||
+        errShort.contains('执行器')) {
+      return 'HTTP 503 中转侧执行器未连接（不是模型过载，干等无用）——该模型通道当前不可用，'
+          '换一个模型（如flash系或别的供应商）再试。原始错误：$errShort';
+    }
     return 'HTTP 503 模型过载（临时高负载，通常几分钟内恢复）——稍等重试或先换一个模型（如flash系）。原始错误：$errShort';
   }
   if (statusCode == 429) {

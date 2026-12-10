@@ -5748,11 +5748,12 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                               _addLog('❌ 弧线${arc.number}无切片正文——先在弧线页完成扫描');
                               return;
                             }
-                            await state.extractNameMapIncrement(
+                            // v1748：打上本页来源标（此前未打标=归system——本页⏹终止只停adapt来源，采映射停不了）
+                                     await TaskScope.run('adapt', () => state.extractNameMapIncrement(
                               src,
                               adaptedInput: false,
                               sourceLabel: '弧线${arc.number}切片（手动采集）',
-                            );
+                            ));
                             if (mounted) setState(() {});
                           },
                         ),
@@ -5947,11 +5948,12 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                       _addLog('❌ 场景${bi + 1}无切片正文——先完成场景划分');
                                       return;
                                     }
-                                    await state.extractNameMapIncrement(
+                                    // v1748：打上本页来源标（此前未打标=归system——本页⏹终止只停adapt来源，采映射停不了）
+                                     await TaskScope.run('adapt', () => state.extractNameMapIncrement(
                                       src,
                                       adaptedInput: false,
                                       sourceLabel: '弧线$arcKey场景${bi + 1}切片（手动采集）',
-                                    );
+                                    ));
                                     if (mounted) setState(() {});
                                   },
                                 ),
