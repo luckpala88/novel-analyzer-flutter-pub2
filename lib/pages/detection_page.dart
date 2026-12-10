@@ -11,6 +11,7 @@ import '../utils/text_cleaner.dart';
 import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 
 import '../state/app_state.dart';
+import '../services/api_service.dart' show ZhuqueSeg; // v1756：正文Tab朱雀测浓度
 import '../services/file_picker_service.dart';
 import 'package:share_plus/share_plus.dart';
 import '../utils/encoding_detector.dart';
@@ -39,6 +40,9 @@ class _DetectionPageState extends State<DetectionPage>
   bool get wantKeepAlive => true; // 页面滑出PageView时保持State：生成任务不中断/表单不清空
 
   bool _isProcessing = false;
+  // v1756：朱雀浓度检测（从创作页浏览卡移植——正文Tab浏览卡也要有）
+  bool _zhuqueBusy = false;
+  final Map<String, List<ZhuqueSeg>> _zhuqueResults = {};
   String _statusText = '';
   String _resultText = ''; // 找问题结果
   List<Map<String, dynamic>> _nameCheckIssues = const []; // v407体检建议
@@ -842,6 +846,50 @@ Future<void> _findProblems(AppState state, String text) => TaskScope.run('prose'
     }
   }
 
+  /// v1756：朱雀浓度检测（从创作页浏览卡移植）——正文Tab浏览卡直接测
+  /// 当前显示的纯正文（换名后文本同浓度；剥结构行防污染）。结果按行着色
+  Future<void> _zhuqueCheck() async {
+    if (_zhuqueBusy) return;
+    final state = context.read<AppState>();
+    if (state.zhuqueKey.isEmpty) {
+      _addLog('⚠ 未配置朱雀Key——腾讯云EdgeOne控制台→Makers→Models→API Key');
+      return;
+    }
+    final path = _currentFilePath;
+    final file = _currentIndex >= 0 && _currentIndex < _visibleFiles.length
+        ? _visibleFiles[_currentIndex]
+        : null;
+    if (file == null) {
+      _addLog('⚠ 没有打开的文件——先在列表里选一个正文');
+      return;
+    }
+    var text = TextCleaner.stripShotHeaders(
+      TextCleaner.decodeLiteralNewlines(
+        _applyNameMap(state, file['content'] as String? ?? ''),
+      ),
+    );
+    if (text.trim().isEmpty) {
+      _addLog('⚠ 无纯正文可检测');
+      return;
+    }
+    setState(() => _zhuqueBusy = true);
+    final r = await state.api.zhuqueClassify(
+        apiKey: state.zhuqueKey, text: text.trim());
+    if (!mounted) return;
+    setState(() => _zhuqueBusy = false);
+    if (r == null) {
+      _addLog('❌ 朱雀检测失败（终端看原因）');
+      return;
+    }
+    setState(() => _zhuqueResults[path!] = r.segments);
+    _addLog('🔬 朱雀·${path!.split('/').last}：人工${(r.human * 100).toStringAsFixed(0)}%｜疑似AI ${(r.suspect * 100).toStringAsFixed(0)}%｜AI ${(r.ai * 100).toStringAsFixed(0)}%');
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(
+            '正文已着色：🟥AI${(r.ai * 100).toStringAsFixed(0)}% 🟧疑似${(r.suspect * 100).toStringAsFixed(0)}% 🟩人工${(r.human * 100).toStringAsFixed(0)}%',
+            style: const TextStyle(fontSize: 12)),
+        duration: const Duration(seconds: 4)));
+  }
+
   /// v358：转发当前正文txt——系统分享面板（QQ/微信/蓝牙等任选）。
   /// 一创/二创文件本来就在磁盘上，直接share文件本体，接收方拿到真txt
   Future<void> _shareCurrentFile() async {
@@ -1123,6 +1171,10 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
             // v382：就地编辑——点击正文进入编辑态，改动即存盘
             onContentEdited: (t) => _saveEditedContent(t),
             editDisabled: state.nameReplaceEnabled,
+            // v1756：朱雀着色分段（本文件已检测才有）
+            zhuqueSegs: _currentFilePath != null
+                ? _zhuqueResults[_currentFilePath]
+                : null,
           );
   }
 
@@ -1644,6 +1696,22 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 style: TextStyle(fontSize: 11),
                               ),
                             ),
+                            // v1756：朱雀AI浓度检测（着色当前正文）
+                            TextButton(
+                              onPressed: _zhuqueBusy
+                                  ? null
+                                  : () => _zhuqueCheck(),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 6,
+                                ),
+                                minimumSize: const Size(46, 26),
+                              ),
+                              child: Text(
+                                _zhuqueBusy ? '⏳检测中' : '🔬测浓度',
+                                style: const TextStyle(fontSize: 11),
+                              ),
+                            ),
                             TextButton(
                               onPressed: _isProcessing
                                   ? null
@@ -1964,6 +2032,7 @@ class _DtScrollView extends StatefulWidget {
   final int hlStart; // TTS当前句起始偏移（相对整章，-1无高亮）
   final int hlEnd; // TTS当前句结束偏移
   final ValueChanged<String>? onContentEdited; // v382：就地编辑回调（null=只读）
+  final List<ZhuqueSeg>? zhuqueSegs; // v1756：朱雀着色分段（null=未检测）
   final bool editDisabled; // v388：换名开启时禁就地编辑（防替换文本写回污染原文）
 
   const _DtScrollView({
@@ -1975,6 +2044,7 @@ class _DtScrollView extends StatefulWidget {
     this.hlStart = -1,
     this.hlEnd = -1,
     this.onContentEdited,
+    this.zhuqueSegs,
     this.editDisabled = false,
   });
 
@@ -2050,6 +2120,21 @@ class _DtScrollViewState extends State<_DtScrollView> {
   }
 
   TextSpan _buildContentSpan(String content, TextStyle style) {
+    // v1756：朱雀着色态——按行匹配分段上底色（与TTS高亮互斥，检测态不高亮）
+    if (widget.zhuqueSegs != null &&
+        widget.zhuqueSegs!.isNotEmpty &&
+        widget.hlStart < 0) {
+      return TextSpan(
+        style: style,
+        children: content.split('\n').map((line) {
+          final c = _zhuqueLineColor(line, widget.zhuqueSegs!);
+          return TextSpan(
+            text: '$line\n',
+            style: c == null ? style : style.copyWith(backgroundColor: c),
+          );
+        }).toList(),
+      );
+    }
     if (widget.hlStart < 0 ||
         widget.hlEnd <= widget.hlStart ||
         widget.hlStart >= content.length) {
@@ -2474,3 +2559,26 @@ class _DtPagedViewState extends State<_DtPagedView> {
     );
   }
 }
+
+/// v1756：朱雀行级底色（创作页同款判定——前16字片段包含防漂移）
+  Color? _zhuqueLineColor(String line, List<ZhuqueSeg>? segs) {
+    if (segs == null || segs.isEmpty) return null;
+    final t = line.trim();
+    if (t.length < 8) return null;
+    final tHead = t.substring(0, t.length < 16 ? t.length : 16);
+    for (final s in segs) {
+  final st = s.text.trim();
+  if (st.length < 8) continue;
+  final stHead = st.substring(0, st.length < 16 ? st.length : 16);
+  if (st.contains(t) ||
+      t.contains(st) ||
+      (tHead.length >= 8 && (st.contains(tHead) || t.contains(stHead)))) {
+    return s.label == 1
+        ? const Color(0xFFFFCDD2) // 红=AI
+        : s.label == 2
+            ? const Color(0xFFFFE0B2) // 橙=疑似
+            : const Color(0xFFC8E6C9); // 绿=人工
+  }
+    }
+    return null;
+  }
