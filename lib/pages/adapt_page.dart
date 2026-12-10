@@ -5915,6 +5915,31 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                 state.saveWorldBook();
                               },
                             ),
+                            // v1751：分镜层独立要求（TA 20:38定稿：分镜解决怎么写）
+                            _CollapseReqField(
+                              prefKey: 'shot_u_$sceneReqKey',
+                              controller: TextEditingController(
+                                  text: state.worldBook
+                                          ?.shotRequirements[sceneReqKey] ??
+                                      ''),
+                              labelText:
+                                  '本分镜改编要求（可选，怎么写：节奏/语感/详略/庸笔妙笔对照...）',
+                              fontSize: 11,
+                              onClear: () => _clearField(null, (v) {
+                                if (state.worldBook == null)
+                                  state.worldBook = WorldBook();
+                                state.worldBook!.shotRequirements[sceneReqKey] =
+                                    v;
+                                state.saveWorldBook();
+                              }),
+                              onChanged: (v) {
+                                if (state.worldBook == null)
+                                  state.worldBook = WorldBook();
+                                state.worldBook!.shotRequirements[sceneReqKey] =
+                                    v;
+                                state.saveWorldBook();
+                              },
+                            ),
                             Row(
                               children: [
                                 Expanded(
@@ -5972,6 +5997,24 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                         MaterialTapTargetSize.shrinkWrap,
                                   ),
                                   child: const Text('💬讨论',
+                                      style: TextStyle(fontSize: 11)),
+                                ),
+                                // v1751：分镜层独立讨论（聊定分镜怎么写的要求）
+                                TextButton(
+                                  onPressed: () => state.openAdaptChat(
+                                      isScene: true,
+                                      isShot: true,
+                                      arcKey: arcKey,
+                                      sceneIdx: bi),
+                                  style: TextButton.styleFrom(
+                                    minimumSize: const Size(0, 28),
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
+                                    tapTargetSize:
+                                        MaterialTapTargetSize.shrinkWrap,
+                                  ),
+                                  child: const Text('💬镜',
                                       style: TextStyle(fontSize: 11)),
                                 ),
                                 const Spacer(),
@@ -6867,6 +6910,22 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
               '【本场景专属要求】\n$sceneReq';
         }
 
+        // v1751：分镜层独立要求——全局+前情提要+本分镜要求。
+        // 弧线/场景要求不再发分镜层（TA 20:38定稿：分镜解决怎么写，写什么的产出
+        // 已物化在改编后弧线总结与场景条目里，唯一事实源）
+        final shotReq = state.worldBook!.combinedShotReq(sceneReqKey);
+        var shotReqAll = globalReq;
+        if (priorCtx.isNotEmpty) {
+          shotReqAll =
+              (shotReqAll.isNotEmpty ? '$shotReqAll\n\n' : '') +
+              '【前情提要（前面弧线改编后的世界书内容，保持剧情与设定连续，禁止与之矛盾）】\n$priorCtx';
+        }
+        if (shotReq.isNotEmpty) {
+          shotReqAll =
+              (shotReqAll.isNotEmpty ? '$shotReqAll\n\n' : '') +
+              '【本分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容以场景条目为准）】\n$shotReq';
+        }
+
         // v214增量：检查本场景块现状——有分镜整场景跳过；有框架无分镜跳B只做C
         var skipFrame = false;
         if (layer == 'shot') skipFrame = true; // v570：分镜层不动框架
@@ -7034,7 +7093,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
               scene: scene.toJson(),
               sceneIdx: si,
               castRoles: castRoles,
-              requirements: sceneReqAll,
+              requirements: shotReqAll, // v1751：分镜层独立要求
               cast: arcSummaryText,
               deduce: deduce,
               onlyShotIdx: shi,
@@ -7119,7 +7178,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             scene: scene.toJson(),
             sceneIdx: si,
             castRoles: castRoles,
-            requirements: sceneReqAll,
+            requirements: shotReqAll, // v1751：分镜层独立要求
             cast: arcSummaryText, // v216：改编后弧线总结全文（人设卡+世界观+伏笔等，分镜在其上生长）
             deduce: deduce, // v216：推演模式下分镜内容与原著零重叠
             bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时
@@ -7430,6 +7489,21 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         _addLog('场景${sceneIdx + 1}框架已存在（直接填分镜）');
       }
 
+      // v1751：分镜层独立要求——全局+前情提要+本分镜要求（弧线/场景要求不发分镜层）
+      final shotReqKey = '${arcKey}_$sceneIdx';
+      final shotReq = state.worldBook!.combinedShotReq(shotReqKey);
+      var shotReqAll = _reqController.text.trim();
+      if (priorCtx.isNotEmpty) {
+        shotReqAll =
+            (shotReqAll.isNotEmpty ? '$shotReqAll\n\n' : '') +
+            '【前情提要（前面弧线改编后的世界书内容，保持剧情与设定连续，禁止与之矛盾）】\n$priorCtx';
+      }
+      if (shotReq.isNotEmpty) {
+        shotReqAll =
+            (shotReqAll.isNotEmpty ? '$shotReqAll\n\n' : '') +
+            '【本分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容以场景条目为准）】\n$shotReq';
+      }
+
       // 阶段C：分镜填充（总是执行——重新生成=重新改编该场景）
       final fillSys = PromptBuilder.buildShotFillSystemPrompt(
         deduce,
@@ -7442,7 +7516,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         scene: scene.toJson(),
         sceneIdx: sceneIdx,
         castRoles: castRoles,
-        requirements: sceneReqAll,
+        requirements: shotReqAll, // v1751：分镜层独立要求
         cast: _castFromArcEntry(state, arcKey),
         deduce: deduce,
         bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时

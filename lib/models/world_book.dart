@@ -161,6 +161,7 @@ class WorldBook {
   String requirements;
   Map<String, String> arcRequirements;
   Map<String, String> sceneRequirements;
+  Map<String, String> shotRequirements; // v1751：分镜层独立改编要求（怎么写：节奏/语感/详略/庸笔妙笔），键=弧线_场景
   bool deduceMode;
   /// v225：改编模式三选一：'auto'（按有无要求自动判断，默认兼容旧数据）/
   /// 'original'（强制原样整理）/ 'reskin'（换皮）/ 'deduce'（推演）
@@ -177,6 +178,7 @@ class WorldBook {
     arcStatus.clear();
     arcRequirements.clear();
     sceneRequirements.clear();
+    shotRequirements.clear(); // v1751：同生命周期（清空/重分不残留）
     deduceSkeletons.clear();
     adaptBible = '';
     // originalBible保留：原著圣经源于原著静态因果链,与改编重扫无关
@@ -195,6 +197,7 @@ class WorldBook {
     this.requirements = '',
     this.arcRequirements = const {},
     this.sceneRequirements = const {},
+    this.shotRequirements = const {},
     this.deduceMode = false,
     this.adaptMode = 'auto',
     this.adaptBible = '',
@@ -225,6 +228,13 @@ class WorldBook {
     return (u.isNotEmpty && uOn) ? u : '';
   }
 
+  /// v1751：分镜版生效要求=用户稿按勾选拼接
+  String combinedShotReq(String key) {
+    final u = (shotRequirements[key] ?? '').trim();
+    final uOn = reqEnabled['u_$key'] ?? true;
+    return (u.isNotEmpty && uOn) ? u : '';
+  }
+
   factory WorldBook.fromJson(Map<String, dynamic> json) {
     final entriesRaw = json['entries'] as Map<String, dynamic>? ?? {};
     return WorldBook(
@@ -242,6 +252,11 @@ class WorldBook {
             (k, v) => MapEntry(k, v.toString()),
           ) ??
           {},
+      shotRequirements:
+          (json['shotRequirements'] as Map<String, dynamic>?)?.map(
+        (k, v) => MapEntry(k, v as String),
+      ) ??
+      const {},
       sceneRequirements:
           (json['sceneRequirements'] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, v.toString()),
@@ -288,6 +303,7 @@ class WorldBook {
     'arcStatus': arcStatus,
     'requirements': requirements,
     'arcRequirements': arcRequirements,
+    'shotRequirements': shotRequirements,
     'sceneRequirements': sceneRequirements,
     'deduceMode': deduceMode,
     'adaptMode': adaptMode,

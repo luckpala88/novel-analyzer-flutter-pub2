@@ -2952,7 +2952,7 @@ class AppState extends ChangeNotifier {
   /// v1507：改编讨论——从改编页弧线/场景行跳聊天页，自动建定向会话
   /// （带目标上下文首条消息；AI聊定后用save_adapt_req工具写回用户改编要求）
   void openAdaptChat({required bool isScene, required String arcKey,
-      int sceneIdx = -1}) {
+      int sceneIdx = -1, bool isShot = false}) {
     final wb = worldBook;
     Arc? arc;
     for (final a in allArcs) {
@@ -2963,7 +2963,23 @@ class AppState extends ChangeNotifier {
     }
     final buf = StringBuffer();
     String title;
-    if (isScene) {
+    if (isScene && isShot) {
+      // v1751：分镜层独立讨论（TA 20:38定稿：分镜解决怎么写，弧线/场景解决写什么）
+      title = '弧线$arcKey场景${sceneIdx + 1}分镜改编讨论';
+      buf.writeln('【讨论目标】弧线$arcKey 场景${sceneIdx + 1} 的分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容不在此层定，以场景改编条目为准）');
+      final cur = wb?.shotRequirements['${arcKey}_$sceneIdx'] ?? '';
+      if (cur.trim().isNotEmpty) buf.writeln('【当前分镜改编要求】\n$cur');
+      buf.writeln(
+          '\n【分工】弧线/场景改编要求解决写什么（已在改编条目里物化），本层只聊怎么写——'
+          '原著该场景各分镜的拍名/拍类/扣题/庸笔/妙笔是笔法参照，讨论其改编版怎么拍：'
+          '镜间节奏与转场、语感锚、详略配额、哪里照搬原著笔法哪里换新写法。');
+      buf.writeln(
+          '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey、scene=${sceneIdx + 1}）拿原著全貌、上层已改编数据（弧线改编+本场景改编块）和当前要求（与分镜生成侧同一份输入），'
+          '再与作者多轮讨论，把本场景的分镜改编要求聊具体、聊透。'
+          '聊定后（作者确认）用save_adapt_req工具写入：'
+          '{"tool":"save_adapt_req","args":{"layer":"shot","arc":$arcKey,"scene":${sceneIdx + 1},"requirement":"聊定的要求全文"}}。'
+          '写入内容=纯要求文本，禁止夹带客套与解释。');
+    } else if (isScene) {
       title = '弧线$arcKey场景${sceneIdx + 1}改编讨论';
       buf.writeln('【讨论目标】弧线$arcKey 场景${sceneIdx + 1} 的场景改编要求');
       Scene? sc;

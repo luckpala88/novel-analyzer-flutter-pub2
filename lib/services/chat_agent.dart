@@ -28,7 +28,7 @@ const String agentToolDoc = '''
 6. {"tool":"start_batch_shots"} —— 启动批量拆分镜（全部已划分未拆场景；需用户确认；长任务，去分镜页盯终端进度）
 7. {"tool":"write_scene","args":{"arc":1,"scene":1}} —— 创作指定弧线第N个场景的续写正文（需用户确认；前提：世界书已有该场景条目；长任务，正文写到创作页）
 8. {"tool":"verify_data","args":{"target":"choreo","arc":210}} —— 数据诊断（只读）：target=choreo查交手回合字段落库情况（弧线总纲+逐场景统计，可带arc过滤单条弧线）；target=trick查手法维度（已拆分镜中trick非空的镜数统计，可带arc过滤）——用于验证新版本功能是否落库。注意：choreo/trick分别是"生成弧线(分组)"和"拆分镜"步骤的产物，重扫场景不会产生它们；choreo缺失应重新分组，trick缺失应重拆分镜
-9. {"tool":"save_adapt_req","args":{"layer":"arc","arc":3,"requirement":"聊定的改编要求全文"}} —— 把聊定的改编要求写入用户改编要求（需用户确认）。layer="arc"写弧线改编要求；layer="scene"另带"scene":M写场景改编要求。requirement=纯要求文本，禁止夹带客套/解释/讨论过程
+9. {"tool":"save_adapt_req","args":{"layer":"arc","arc":3,"requirement":"聊定的改编要求全文"}} —— 把聊定的改编要求写入用户改编要求（需用户确认）。layer="arc"写弧线改编要求；layer="scene"另带"scene":M写场景改编要求（写什么）；layer="shot"另带"scene":M写分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔，情节内容不在此层定）。requirement=纯要求文本，禁止夹带客套/解释/讨论过程
 10. {"tool":"get_styles","args":{"name":"作家名"}} —— 个人风格档案（只读）：无name=列全部档案清单；有name=返回该档案全文。档案=某位"作家"的写作风格记忆（文风/句式/trick偏好/讲法习惯），创作/改编/二创页可选用来注入
 11. {"tool":"collect_style"} —— 汇总当前书表述层语料（只读）：弧线目的样本+逐场景目的样本+trick维度样本+文风DNA+用户全局要求（v1205）——供你总结/完善风格档案的素材
 12. {"tool":"update_style","args":{"name":"作家名","content":"档案markdown全文","mode":"append|overwrite|delete"}} —— 风格档案写入（需用户确认）。mode=append(默认,追加合并,新名=新建)/overwrite(整篇覆盖——用户说"修改/重写/精简某档案"用)/delete(删除档案,content可空)。追加时先get_styles读旧档再拼全文；overwrite时content即新档案全文（可基于旧档修改）
@@ -122,9 +122,11 @@ AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> 
   final g = (wb?.requirements ?? '').trim();
   final ar = (wb?.arcRequirements[arcKey] ?? '').trim();
   final sr = scn >= 1 ? (wb?.sceneRequirements['${arcKey}_$scn'] ?? '').trim() : '';
+  final shotR = scn >= 1 ? (wb?.shotRequirements['${arcKey}_$scn'] ?? '').trim() : '';
   buf.writeln('全局要求：${g.isEmpty ? '（无）' : g}');
   buf.writeln('弧线$arcNum改编要求：${ar.isEmpty ? '（无）' : ar}');
   if (scn >= 1) buf.writeln('场景$scn改编要求：${sr.isEmpty ? '（无）' : sr}');
+  if (scn >= 1) buf.writeln('场景$scn分镜改编要求（怎么写）：${shotR.isEmpty ? '（无）' : shotR}');
   final map = (wb?.nameMapping ?? '').trim();
   if (map.isNotEmpty) {
     buf.writeln('改编映射表（全书级）：');
@@ -511,19 +513,24 @@ Future<AgentToolResult> runTool(AppState state, String tool,
         return AgentToolResult(tool, false, '缺少arc或requirement参数');
       }
       final wb = state.worldBook ?? WorldBook();
-      if (layer == 'scene') {
+      if (layer == 'scene' || layer == 'shot') {
         final reqScene = (args['scene'] as num?)?.toInt() ?? 0;
         if (reqScene < 1) {
-          return AgentToolResult(tool, false, 'layer=scene缺少scene参数');
+          return AgentToolResult(tool, false, 'layer=$layer缺少scene参数');
         }
-        wb.sceneRequirements['${reqArc}_${reqScene - 1}'] = req;
+        // v1751：layer=shot写分镜层独立要求（怎么写）；scene写场景要求（写什么）
+        if (layer == 'shot') {
+          wb.shotRequirements['${reqArc}_${reqScene - 1}'] = req;
+        } else {
+          wb.sceneRequirements['${reqArc}_${reqScene - 1}'] = req;
+        }
       } else {
         wb.arcRequirements['$reqArc'] = req;
       }
       state.saveWorldBook();
       state.refresh(); // v1526：世界书直写落盘即刷新
       return AgentToolResult(tool, true,
-          '已写入弧线$reqArc${layer == 'scene' ? '场景${(args['scene'] as num?)?.toInt()}' : ''}用户改编要求（${req.length}字）——改编页可见');
+          '已写入弧线$reqArc${layer == 'scene' || layer == 'shot' ? '${layer == 'shot' ? '分镜' : '场景'}${(args['scene'] as num?)?.toInt()}' : ''}用户改编要求（${req.length}字）——改编页可见');
     default:
       return AgentToolResult(tool, false, '未知工具：$tool');
   }
