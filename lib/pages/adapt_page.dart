@@ -5866,18 +5866,20 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                     width: 22,
                                     height: 22,
                                     child: Checkbox(
-                                      value:
-                                          state
-                                              .worldBook
-                                              ?.reqEnabled['u_$sceneReqKey'] ??
+                                      // v1752：分镜tab勾的是分镜要求开关（独立键），场景tab勾场景要求
+                                      value: (layer == 2
+                                              ? state.worldBook
+                                                  ?.reqEnabled['shot_$sceneReqKey']
+                                              : state.worldBook
+                                                  ?.reqEnabled['u_$sceneReqKey']) ??
                                           true,
                                       onChanged: (v) {
                                         setState(
-                                          () =>
-                                              state
-                                                      .worldBook
-                                                      ?.reqEnabled['u_$sceneReqKey'] =
-                                                  v ?? true,
+                                          () => state.worldBook
+                                                  ?.reqEnabled[layer == 2
+                                              ? 'shot_$sceneReqKey'
+                                              : 'u_$sceneReqKey'] =
+                                              v ?? true,
                                         );
                                         state.saveWorldBook();
                                       },
@@ -5889,10 +5891,22 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                       style: TextStyle(fontSize: 11),
                                     ),
                                   ),
+                                  // v1752：讨论入口挪到勾选行（与弧线tab同款）；
+                                  // 场景tab=场景要求讨论，分镜tab=分镜要求讨论
+                                  MiniButton(
+                                    label: '💬去讨论',
+                                    primary: false,
+                                    onTap: () => state.openAdaptChat(
+                                        isScene: true,
+                                        isShot: layer == 2,
+                                        arcKey: arcKey,
+                                        sceneIdx: bi),
+                                  ),
                                 ],
                               ),
                             ),
                             const SizedBox(height: 4),
+                            if (layer == 1) // v1752：场景要求框只在场景tab显示（两框同款易清错）
                             _CollapseReqField(
                               prefKey: 'scene_u_$sceneReqKey',
                               controller: TextEditingController(text: sceneReq),
@@ -5916,6 +5930,7 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                               },
                             ),
                             // v1751：分镜层独立要求（TA 20:38定稿：分镜解决怎么写）
+                            if (layer == 2) // v1752：分镜要求框只在分镜tab显示
                             _CollapseReqField(
                               prefKey: 'shot_u_$sceneReqKey',
                               controller: TextEditingController(
@@ -5981,41 +5996,6 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                     ));
                                     if (mounted) setState(() {});
                                   },
-                                ),
-                                // v1507：去聊天页和AI讨论本场景改编要求
-                                TextButton(
-                                  onPressed: () => state.openAdaptChat(
-                                      isScene: true,
-                                      arcKey: arcKey,
-                                      sceneIdx: bi),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(0, 28),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: const Text('💬讨论',
-                                      style: TextStyle(fontSize: 11)),
-                                ),
-                                // v1751：分镜层独立讨论（聊定分镜怎么写的要求）
-                                TextButton(
-                                  onPressed: () => state.openAdaptChat(
-                                      isScene: true,
-                                      isShot: true,
-                                      arcKey: arcKey,
-                                      sceneIdx: bi),
-                                  style: TextButton.styleFrom(
-                                    minimumSize: const Size(0, 28),
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 8,
-                                    ),
-                                    tapTargetSize:
-                                        MaterialTapTargetSize.shrinkWrap,
-                                  ),
-                                  child: const Text('💬镜',
-                                      style: TextStyle(fontSize: 11)),
                                 ),
                                 const Spacer(),
                                 TextButton(

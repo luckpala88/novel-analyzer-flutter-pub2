@@ -228,10 +228,10 @@ class WorldBook {
     return (u.isNotEmpty && uOn) ? u : '';
   }
 
-  /// v1751：分镜版生效要求=用户稿按勾选拼接
+  /// v1751：分镜版生效要求=用户稿按勾选拼接（v1752：独立开关键，与场景要求分开）
   String combinedShotReq(String key) {
     final u = (shotRequirements[key] ?? '').trim();
-    final uOn = reqEnabled['u_$key'] ?? true;
+    final uOn = reqEnabled['shot_$key'] ?? true;
     return (u.isNotEmpty && uOn) ? u : '';
   }
 
