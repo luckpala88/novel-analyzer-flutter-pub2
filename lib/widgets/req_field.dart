@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// 紧凑要求输入框（v242改编页样式，v379提取共享）——
-/// 未聚焦1行label，聚焦展开6行；创作页全局要求/改编要求共用
+/// 未聚焦1行label，聚焦展开6行；创作页全局要求/改编设定共用
 class ReqField extends StatefulWidget {
   const ReqField({
     super.key,

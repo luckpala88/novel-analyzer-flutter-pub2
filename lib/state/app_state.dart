@@ -2335,7 +2335,7 @@ class AppState extends ChangeNotifier {
   /// v388b：映射表增量抽取——总结条目/场景划分/分镜填充每步成功后调用
   /// v707（用户裁决）：①独立API调用（与改编主任务分开，AI负担不叠加）
   /// ②大切片分批——超9000字拆2-3批逐批调用（每批独立请求，批间合并去重）
-  /// ③采集范围恢复三份改编要求文本（用户稿+AI优化稿+声明，v705升格等同用户拟名）
+  /// ③采集范围恢复三份改编设定文本（用户稿+AI优化稿+声明，v705升格等同用户拟名）
   /// v765：改编页是否处于续写模式
   bool get pageModeContinue => worldBook?.pageMode == 'continue';
 
@@ -2480,7 +2480,7 @@ class AppState extends ChangeNotifier {
       ...worldBook!.arcRequirements.values,
       ...worldBook!.sceneRequirements.values,
     ].where((t) => t.trim().isNotEmpty).join('\n\n');
-    // v636：原著正文语料——"原著名"判定依据（原著出处 > 改编要求）
+    // v636：原著正文语料——"原著名"判定依据（原著出处 > 改编设定）
     final origCorpus = chapters.isEmpty
         ? ''
         : chapters.map((c) => '${c.title}\n${c.content}').join('\n');
@@ -2526,7 +2526,7 @@ class AppState extends ChangeNotifier {
       have.add(from);
       buf.writeln(t);
       added.add(from);
-      // v710：右列新名出自改编要求文本（用户稿/AI优化稿/声明）=等同用户
+      // v710：右列新名出自改编设定文本（用户稿/AI优化稿/声明）=等同用户
       // 拟名，进锁定集——AI重拟新名时与手动添加同优先级原样保留
       final rightName =
           RegExp(r'^([^\s（(]+)').firstMatch(m.group(2)!.trim())?.group(1) ?? '';
@@ -2950,9 +2950,10 @@ class AppState extends ChangeNotifier {
   }
 
   /// v1507：改编讨论——从改编页弧线/场景行跳聊天页，自动建定向会话
-  /// （带目标上下文首条消息；AI聊定后用save_adapt_req工具写回用户改编要求）
+  /// （带目标上下文首条消息；AI聊定后用save_adapt_req工具写回用户改编设定）
   Future<void> openAdaptChat({required bool isScene, required String arcKey,
-      int sceneIdx = -1, bool isShot = false, BuildContext? dialogContext}) async {
+      int sceneIdx = -1, bool isShot = false, BuildContext? dialogContext,
+      String continueKind = ''}) async {
     final wb = worldBook;
     Arc? arc;
     for (final a in allArcs) {
@@ -2963,25 +2964,105 @@ class AppState extends ChangeNotifier {
     }
     final buf = StringBuffer();
     String title;
-    if (isScene && isShot) {
+    if (continueKind.isNotEmpty) {
+      // v1754（TA 22:58）：续写页讨论三态——弧线方向/新场景/分镜规划，
+      // 聊定写回continuePlans（save_adapt_req layer=continue_*），复用同弧线讨论记录
+      final wbk = worldBook;
+      String? entryContent;
+      wbk?.entries.forEach((k, e) {
+        if (e.arcKey == arcKey && (e.sceneTag == null || e.sceneTag!.isEmpty)) {
+          entryContent ??= e.content;
+        }
+      });
+      if (continueKind == 'arc') {
+        title = '弧线$arcKey续写讨论';
+        buf.writeln('【讨论目标】弧线$arcKey（新弧线）的续写方向——接下来写什么：收束哪条线/开什么新线/主角怎么变强变富');
+        if (allArcs.isNotEmpty) {
+          buf.writeln('【世界书现有弧线（标题｜概述前80字）】');
+          for (final a in allArcs.take(30)) {
+            final ov = a.summary.trim().isEmpty
+                ? ''
+                : '｜${a.summary.trim().length > 80 ? '${a.summary.trim().substring(0, 80)}…' : a.summary.trim()}';
+            buf.writeln('弧线${a.number}：${a.title}$ov');
+          }
+        }
+        final raw = (wbk?.continueReq ?? '').trim();
+        final opt = (wbk?.continuePlans['req_opt'] ?? '').trim();
+        if (raw.isNotEmpty) buf.writeln('【当前全局续写方向（用户稿）】\n$raw');
+        if (opt.isNotEmpty) buf.writeln('【当前全局续写方向（AI稿，可覆盖）】\n$opt');
+        buf.writeln(
+            '\n【任务】先调用 get_adapt_context（参数 arc=$arcKey）了解原著与已改编/已续写全貌，'
+            '再与作者多轮讨论续写方向，聊具体（收束什么/开什么新线/新弧线的钩子是什么）。'
+            '聊定后（作者确认）用save_adapt_req工具写入：'
+            '{"tool":"save_adapt_req","args":{"layer":"continue_arc","arc":$arcKey,"requirement":"聊定的方向全文"}}。');
+      } else if (continueKind == 'scene') {
+        final nextScene = _maxSceneNumInEntryStatic(entryContent) + 1;
+        title = '弧线$arcKey场景$nextScene续写讨论';
+        buf.writeln('【讨论目标】弧线$arcKey 新场景（场景$nextScene）写什么——新场景规划');
+        if (entryContent != null && entryContent!.trim().isNotEmpty) {
+          final head = entryContent!.split(RegExp(r'场景\\s*\\d+\\s*[：:]')).first.trim();
+          final h = head.length > 400 ? '${head.substring(0, 400)}…' : head;
+          buf.writeln('【该弧线条目概述（前400字）】\n$h');
+        }
+        final raw = (wbk?.continuePlans['scene_plan_raw_$arcKey'] ?? '').trim();
+        final opt = (wbk?.continuePlans['scene_plan_opt_$arcKey'] ?? '').trim();
+        final mat = (wbk?.continuePlans['scene_plan_mat_$arcKey'] ?? '').trim();
+        if (raw.isNotEmpty) buf.writeln('【当前新场景规划（用户稿）】\n$raw');
+        if (opt.isNotEmpty) buf.writeln('【当前新场景规划（AI稿，可覆盖）】\n$opt');
+        if (mat.isNotEmpty) buf.writeln('【素材（须有机融入）】\n$mat');
+        buf.writeln(
+            '\n【任务】先调用 get_adapt_context（参数 arc=$arcKey）了解原著与已续写全貌，'
+            '再与作者多轮讨论这个新场景写什么（情节走向/登场人物/埋的钩子），聊具体。'
+            '聊定后（作者确认）用save_adapt_req工具写入：'
+            '{"tool":"save_adapt_req","args":{"layer":"continue_scene","arc":$arcKey,"scene":$nextScene,"requirement":"聊定的规划全文"}}。');
+      } else {
+        // continueKind == 'shot'：sceneIdx=目标场景号-1
+        final scn = sceneIdx + 1;
+        title = '弧线$arcKey场景$scn分镜续写讨论';
+        buf.writeln('【讨论目标】弧线$arcKey 场景$scn 的分镜规划——这个场景怎么拍（写法层：镜间节奏/详略/转场/钩子位）');
+        if (entryContent != null && entryContent!.trim().isNotEmpty) {
+          final spans = RegExp(r'场景\\s*(\\d+)\\s*[：:]').allMatches(entryContent!).toList();
+          for (final m in spans) {
+            if ((RegExp(r'\\d+').firstMatch(m.group(0)!)?.group(0) ?? '') ==
+                scn.toString()) {
+              final i = spans.indexOf(m);
+              final end = i + 1 < spans.length
+                  ? spans[i + 1].start
+                  : entryContent!.length;
+              final block = entryContent!.substring(m.start, end).trim();
+              final b = block.length > 700 ? '${block.substring(0, 700)}…' : block;
+              buf.writeln('【该场景现有条目块（含分镜规划，前700字）】\n$b');
+              break;
+            }
+          }
+        }
+        final plan = (wbk?.continuePlans['shot_plan_${arcKey}_$scn'] ?? '').trim();
+        if (plan.isNotEmpty) buf.writeln('【当前分镜规划草稿（可覆盖）】\n$plan');
+        buf.writeln(
+            '\n【任务】先调用 get_adapt_context（参数 arc=$arcKey、scene=$scn）了解原著与已续写全貌，'
+            '再与作者多轮讨论该场景的分镜规划（分镜怎么分、每镜拍什么、庸笔妙笔怎么安排），聊具体。'
+            '聊定后（作者确认）用save_adapt_req工具写入：'
+            '{"tool":"save_adapt_req","args":{"layer":"continue_shot","arc":$arcKey,"scene":$scn,"requirement":"聊定的规划全文"}}。');
+      }
+    } else if (isScene && isShot) {
       // v1751：分镜层独立讨论（TA 20:38定稿：分镜解决怎么写，弧线/场景解决写什么）
       title = '弧线$arcKey场景${sceneIdx + 1}分镜改编讨论';
-      buf.writeln('【讨论目标】弧线$arcKey 场景${sceneIdx + 1} 的分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容不在此层定，以场景改编条目为准）');
+      buf.writeln('【讨论目标】弧线$arcKey 场景${sceneIdx + 1} 的分镜改编设定（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容不在此层定，以场景改编条目为准）');
       final cur = wb?.shotRequirements['${arcKey}_$sceneIdx'] ?? '';
-      if (cur.trim().isNotEmpty) buf.writeln('【当前分镜改编要求】\n$cur');
+      if (cur.trim().isNotEmpty) buf.writeln('【当前分镜改编设定】\n$cur');
       buf.writeln(
-          '\n【分工】弧线/场景改编要求解决写什么（已在改编条目里物化），本层只聊怎么写——'
+          '\n【分工】弧线/场景改编设定解决写什么（已在改编条目里物化），本层只聊怎么写——'
           '原著该场景各分镜的拍名/拍类/扣题/庸笔/妙笔是笔法参照，讨论其改编版怎么拍：'
           '镜间节奏与转场、语感锚、详略配额、哪里照搬原著笔法哪里换新写法。');
       buf.writeln(
           '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey、scene=${sceneIdx + 1}）拿原著全貌、上层已改编数据（弧线改编+本场景改编块）和当前要求（与分镜生成侧同一份输入），'
-          '再与作者多轮讨论，把本场景的分镜改编要求聊具体、聊透。'
+          '再与作者多轮讨论，把本场景的分镜改编设定聊具体、聊透。'
           '聊定后（作者确认）用save_adapt_req工具写入：'
           '{"tool":"save_adapt_req","args":{"layer":"shot","arc":$arcKey,"scene":${sceneIdx + 1},"requirement":"聊定的要求全文"}}。'
           '写入内容=纯要求文本，禁止夹带客套与解释。');
     } else if (isScene) {
       title = '弧线$arcKey场景${sceneIdx + 1}改编讨论';
-      buf.writeln('【讨论目标】弧线$arcKey 场景${sceneIdx + 1} 的场景改编要求');
+      buf.writeln('【讨论目标】弧线$arcKey 场景${sceneIdx + 1} 的场景改编设定');
       Scene? sc;
       final list = arcAnalyses[arcKey]?.scenes ?? const [];
       if (sceneIdx >= 0 && sceneIdx < list.length) sc = list[sceneIdx];
@@ -2996,18 +3077,18 @@ class AppState extends ChangeNotifier {
         }
       }
       final cur = wb?.sceneRequirements['${arcKey}_$sceneIdx'] ?? '';
-      if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编要求】\n$cur');
+      if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编设定】\n$cur');
       buf.writeln(
           '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著主题是命题，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
       );
       buf.writeln(
-          '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey、scene=${sceneIdx + 1}）拿原著全貌、上层已改编数据（弧线改编+本场景改编块）和当前要求（v1746：与改编生成侧同一份输入），再与作者多轮讨论，把本场景的改编要求聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
+          '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey、scene=${sceneIdx + 1}）拿原著全貌、上层已改编数据（弧线改编+本场景改编块）和当前要求（v1746：与改编生成侧同一份输入），再与作者多轮讨论，把本场景的改编设定聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
           '聊定后（作者确认）用save_adapt_req工具写入：'
           '{"tool":"save_adapt_req","args":{"layer":"scene","arc":$arcKey,"scene":${sceneIdx + 1},"requirement":"聊定的要求全文"}}。'
           '写入内容=纯要求文本，禁止夹带客套与解释。');
     } else {
       title = '弧线$arcKey改编讨论';
-      buf.writeln('【讨论目标】弧线$arcKey 的弧线改编要求');
+      buf.writeln('【讨论目标】弧线$arcKey 的弧线改编设定');
       if (arc != null && arc.summary.trim().isNotEmpty) {
         buf.writeln('【原著弧线概述】${arc.summary}');
       }
@@ -3033,19 +3114,19 @@ class AppState extends ChangeNotifier {
         }
       }
       final cur = wb?.arcRequirements[arcKey] ?? '';
-      if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编要求】\n$cur');
+      if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编设定】\n$cur');
       buf.writeln(
           '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著弧线主题与各场景主题是命题，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
       );
       buf.writeln(
-          '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey）拿原著全貌、已改编数据和当前要求（v1746：与改编生成侧同一份输入），再与作者多轮讨论，把本弧线的改编要求聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
+          '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey）拿原著全貌、已改编数据和当前要求（v1746：与改编生成侧同一份输入），再与作者多轮讨论，把本弧线的改编设定聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
           '聊定后（作者确认）用save_adapt_req工具写入：'
           '{"tool":"save_adapt_req","args":{"layer":"arc","arc":$arcKey,"requirement":"聊定的要求全文"}}。'
           '写入内容=纯要求文本，禁止夹带客套与解释。');
     }
     // v1752（TA 22:48定稿）：同一弧线的讨论（弧线/场景/分镜）默认进同一条创作讨论
     // 记录——有记录时弹窗询问，默认继续；无记录直接新建
-    final adaptRe = RegExp('^弧线$arcKey(场景\\d+)?(分镜)?改编讨论\$');
+    final adaptRe = RegExp('^弧线$arcKey(场景\\d+)?(分镜)?(改编|续写)?讨论\$');
     final candidates = chatSessions
         .where((c) => adaptRe.hasMatch(c.title))
         .toList();
@@ -3107,6 +3188,17 @@ class AppState extends ChangeNotifier {
     saveChatSessions();
     currentTab = 'chat';
     notifyListeners();
+  }
+
+  /// v1754：续写讨论用——条目content里最大场景号（无条目=0）
+  static int _maxSceneNumInEntryStatic(String? content) {
+    if (content == null) return 0;
+    var max = 0;
+    for (final m in RegExp(r'场景\s*(\d+)\s*[：:]').allMatches(content)) {
+      final n = int.tryParse(m.group(1)!) ?? 0;
+      if (n > max) max = n;
+    }
+    return max;
   }
 
   /// 获取已闭合弧线

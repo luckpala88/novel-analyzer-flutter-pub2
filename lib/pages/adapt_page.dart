@@ -23,9 +23,9 @@ import '../widgets/v_scroll_bar.dart'; // v771
 import '../widgets/content_font.dart';
 
 /// 改编页 — 照抄v468 adapt-card
-/// 生成侧：全局改编要求 + 弧线列表（状态+要求+场景单独改编）+ 一键生成/直写/自定义条目
-/// 上：⚙API设置 + 全局改编要求 + 一键生成（增量/全量）
-/// 中：弧线列表（每弧线：状态徽标 + 独立改编要求 + 场景列表（可单独改编））
+/// 生成侧：全局改编设定 + 弧线列表（状态+要求+场景单独改编）+ 一键生成/直写/自定义条目
+/// 上：⚙API设置 + 全局改编设定 + 一键生成（增量/全量）
+/// 中：弧线列表（每弧线：状态徽标 + 独立改编设定 + 场景列表（可单独改编））
 /// v629b：自定义条目区撤出改编页（管理全走世界书页）
 class AdaptPage extends StatefulWidget {
   const AdaptPage({super.key});
@@ -2382,6 +2382,7 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
   }
 
   Widget _buildContinueReqPlanner(AppState state) {
+    final allArcs = state.allArcs; // v1754：续写方向讨论定位下一弧线号
     final wb = state.worldBook;
     final raw = wb?.continueReq ?? '';
     final opt = wb?.continuePlans['req_opt'] ?? '';
@@ -2403,16 +2404,32 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('🧭 全局续写方向（供生成新弧线条目草稿推演用）',
-              style: TextStyle(
-                  fontSize: _cf(12.5), fontWeight: FontWeight.w600)),
+          Row(
+            children: [
+              Expanded(
+                child: Text('🧭 全局续写方向（供生成新弧线条目草稿推演用）',
+                    style: TextStyle(
+                        fontSize: _cf(12.5), fontWeight: FontWeight.w600)),
+              ),
+              // v1754：续写方向与AI讨论（与改编设定讨论同款）
+              MiniButton(
+                label: '💬去讨论',
+                primary: false,
+                onTap: () => state.openAdaptChat(
+                    isScene: false,
+                    arcKey: _nextArcKey(allArcs),
+                    continueKind: 'arc',
+                    dialogContext: context),
+              ),
+            ],
+          ),
           const SizedBox(height: 6),
           // v1041：文言文概述开关
           _buildWenyanToggle(state),
           // v1048：设计自审开关
           _buildSelfReviewToggle(state, tempKind: 'arc'),
           // v920：规划输入框改_CollapseReqField样式（折叠展开+自适应高度，
-          // 对齐改编要求输入框；控制器持久化修复一次性controller丢光标）
+          // 对齐改编设定输入框；控制器持久化修复一次性controller丢光标）
           CheckboxListTile(
             value: _reqRawChecked,
             onChanged: (v) => setState(() => _reqRawChecked = v ?? false),
@@ -2934,6 +2951,17 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
                       : () => _planNewSceneShots(state, arc,
                           sceneNum: int.tryParse(sceneNum)),
                 ),
+                // v1754：该场景分镜规划与AI讨论
+                MiniButton(
+                  label: '💬去讨论',
+                  primary: false,
+                  onTap: () => state.openAdaptChat(
+                      isScene: false,
+                      arcKey: arcKey,
+                      sceneIdx: (int.tryParse(sceneNum) ?? 1) - 1,
+                      continueKind: 'shot',
+                      dialogContext: context),
+                ),
               ],
             ),
             // v1039：分镜规划草稿审阅框（可手改，底部内嵌📝分镜写入条目）
@@ -3050,9 +3078,25 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('➕ 新增场景（目标：弧线${arc?.number ?? 1}：${arc?.title ?? "待规划——先在弧线续写层添加条目"}）',
-              style: TextStyle(
-                  fontSize: _cf(12.5), fontWeight: FontWeight.w600)),
+          Row(
+            children: [
+              Expanded(
+                child: Text('➕ 新增场景（目标：弧线${arc?.number ?? 1}：${arc?.title ?? "待规划——先在弧线续写层添加条目"}）',
+                    style: TextStyle(
+                        fontSize: _cf(12.5), fontWeight: FontWeight.w600)),
+              ),
+              // v1754：新场景规划与AI讨论
+              MiniButton(
+                label: '💬去讨论',
+                primary: false,
+                onTap: () => state.openAdaptChat(
+                    isScene: false,
+                    arcKey: arcKey,
+                    continueKind: 'scene',
+                    dialogContext: context),
+              ),
+            ],
+          ),
           const SizedBox(height: 4),
           // v827：素材折叠区——素材内容注入AI规划/细化，要求有机融入场景
           Align(
@@ -4872,6 +4916,10 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
     }
   }
 
+  /// v1754：下一弧线号（续写方向讨论定位新弧线用）
+  String _nextArcKey(List<Arc> allArcs) =>
+      allArcs.isEmpty ? '1' : '${allArcs.last.number + 1}';
+
   /// v1046：内容框手动清空——控制器+持久化值同步清（onChanged('')落库）
   void _clearField(TextEditingController? ctl, void Function(String) onChanged) {
     ctl?.clear();
@@ -5305,13 +5353,13 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                     state,
                     '原样',
                     'original',
-                    '原样模式：分析数据原样整理为世界书（强制生效，忽略改编要求）',
+                    '原样模式：分析数据原样整理为世界书（强制生效，忽略改编设定）',
                   ),
                   _modeChip(
                     state,
                     '换皮',
                     'reskin',
-                    '换皮模式：保留原著结构骨架按改编要求转换——冲突形式/背景设定转换，名称保持原著原名（改名走映射表），语感锚/笔墨配额全继承',
+                    '换皮模式：保留原著结构骨架按改编设定转换——冲突形式/背景设定转换，名称保持原著原名（改名走映射表），语感锚/笔墨配额全继承',
                   ),
                   _modeChip(
                     state,
@@ -5322,13 +5370,13 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                 ],
               ),
             ),
-            // 全局改编要求（v468 wb-req-input；v242折叠——1行/聚焦展开）
+            // 全局改编设定（v468 wb-req-input；v242折叠——1行/聚焦展开）
             Padding(
               padding: const EdgeInsets.fromLTRB(12, 4, 12, 4),
               child: _CollapseReqField(
                 prefKey: 'global',
                 controller: _reqController,
-                labelText: '全局改编要求（可选，对所有弧线生效）',
+                labelText: '全局改编设定（可选，对所有弧线生效）',
                 hintText: '如：用更生动的语言描述场景和角色心理\n以第三人称全知视角改写\n把叙述改为设定手册风格',
                 fontSize: 13,
                 onChanged: (v) {
@@ -5660,7 +5708,7 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                             style: TextStyle(fontSize: 11),
                           ),
                         ),
-                        // v1507：去聊天页和AI讨论本弧线改编要求
+                        // v1507：去聊天页和AI讨论本弧线改编设定
                         MiniButton(
                           label: '💬去讨论',
                           primary: false,
@@ -5674,7 +5722,7 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                     _CollapseReqField(
                       prefKey: 'arc_u_$arcKey',
                       controller: TextEditingController(text: arcReq),
-                      labelText: '本弧线专属改编要求（可选，与全局要求综合生效）',
+                      labelText: '本弧线专属改编设定（可选，与全局要求综合生效）',
                       fontSize: 12,
                       onChanged: (v) {
                         if (state.worldBook == null)
@@ -5912,7 +5960,7 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                             _CollapseReqField(
                               prefKey: 'scene_u_$sceneReqKey',
                               controller: TextEditingController(text: sceneReq),
-                              labelText: '本场景改编要求（可选）...',
+                              labelText: '本场景改编设定（可选）...',
                               fontSize: 11,
                               onClear: () => _clearField(null, (v) {
                                 if (state.worldBook == null)
@@ -5940,7 +5988,7 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                                           ?.shotRequirements[sceneReqKey] ??
                                       ''),
                               labelText:
-                                  '本分镜改编要求（可选，怎么写：节奏/语感/详略/庸笔妙笔对照...）',
+                                  '本分镜改编设定（可选，怎么写：节奏/语感/详略/庸笔妙笔对照...）',
                               fontSize: 11,
                               onClear: () => _clearField(null, (v) {
                                 if (state.worldBook == null)
@@ -6272,7 +6320,7 @@ Future<void> _generateAll( AppState state, List<Arc> allArcs, String mode, { Str
 
   /// 单弧线生成（v468 generateWorldBookForArc）
   /// v214：该弧线已有条目时先问全量/增量——增量=弧线内补缺（跳过已完成场景）
-  /// v581：AI生成本场景改编要求（填入场景要求输入框，用户可改）
+  /// v581：AI生成本场景改编设定（填入场景要求输入框，用户可改）
 Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String layer = 'all', bool autoCapture = false, }) => TaskScope.run('adapt', () => _generateForArcZoned(state, arc, totalArcs, layer: layer, autoCapture: autoCapture)); // v1732：任务来源打标（终端分页+多页并发）
 /// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
   Future<void> _generateForArcZoned( AppState state, Arc arc, int totalArcs, { String layer = 'all', bool autoCapture = false, }) async {
@@ -6510,7 +6558,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
           systemPrompt: PromptBuilder.buildBibleFromOriginalSystemPrompt(),
           userPrompt: PromptBuilder.buildBibleFromOriginalUserPrompt(
             originalBible: wb.originalBible.trim().isEmpty
-                ? '（原著圣经缺失，按改编要求自行推导，因果链自行担保）'
+                ? '（原著圣经缺失，按改编设定自行推导，因果链自行担保）'
                 : wb.originalBible,
             globalReq: wb.requirements,
           ),
@@ -6670,7 +6718,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       if (arcReq.isNotEmpty) {
         combinedReq =
             (combinedReq.isNotEmpty ? '$combinedReq\n\n' : '') +
-            '【本弧线专属要求】\n$arcReq';
+            '【本弧线专属设定】\n$arcReq';
       }
       if (priorCtx.isNotEmpty) {
         combinedReq =
@@ -6699,8 +6747,8 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       final config = state.getApiConfig('wb');
       final scenes = _arcScenesOf(state, arcKey); // v904b
 
-      // v1507：无任何改编要求（全局/弧线）=原样整理模式
-      // v225：显式选择"原样"模式时强制原样（忽略一切改编要求）
+      // v1507：无任何改编设定（全局/弧线）=原样整理模式
+      // v225：显式选择"原样"模式时强制原样（忽略一切改编设定）
       // v229：显式选换皮/推演=用户明确要改编（哪怕没填要求也执行换皮/推演，
       // 换皮至少换专有名词、推演至少按新设定推内容）；只有auto才按
       // "有没有要求"判断；original强制原样
@@ -6793,7 +6841,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             state,
             '弧线总结',
             sumEntry.content,
-            '【改编要求】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}',
+            '【改编设定】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}',
           );
           if (revised.trim() != sumEntry.content.trim()) {
             sumEntry.content = revised;
@@ -6889,7 +6937,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         if (sceneReq.isNotEmpty) {
           sceneReqAll =
               (sceneReqAll.isNotEmpty ? '$sceneReqAll\n\n' : '') +
-              '【本场景专属要求】\n$sceneReq';
+              '【本场景专属设定】\n$sceneReq';
         }
 
         // v1751：分镜层独立要求——全局+前情提要+本分镜要求。
@@ -6905,7 +6953,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         if (shotReq.isNotEmpty) {
           shotReqAll =
               (shotReqAll.isNotEmpty ? '$shotReqAll\n\n' : '') +
-              '【本分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容以场景条目为准）】\n$shotReq';
+              '【本分镜改编设定（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容以场景条目为准）】\n$shotReq';
         }
 
         // v214增量：检查本场景块现状——有分镜整场景跳过；有框架无分镜跳B只做C
@@ -7224,7 +7272,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
                 state,
                 '分镜填充',
                 fillContent,
-                '【改编要求】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}'
+                '【改编设定】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}'
                     '\n【场景框架】\n${_sceneBlockFromArcEntry(state, arcKey, si)}',
               );
               if (revisedFill.trim() != fillContent.trim()) {
@@ -7335,11 +7383,11 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       if (arcReq.isNotEmpty)
         sceneReqAll =
             (sceneReqAll.isNotEmpty ? '$sceneReqAll\n\n' : '') +
-            '【本弧线专属要求】\n$arcReq';
+            '【本弧线专属设定】\n$arcReq';
       if (sceneReq.isNotEmpty)
         sceneReqAll =
             (sceneReqAll.isNotEmpty ? '$sceneReqAll\n\n' : '') +
-            '【本场景专属要求】\n$sceneReq';
+            '【本场景专属设定】\n$sceneReq';
 
       // 全量弧线数据（框架prompt按si索引取场景，不能裁剪成单场景）
       var arcItem = _buildArcItemData(state, arc);
@@ -7483,7 +7531,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       if (shotReq.isNotEmpty) {
         shotReqAll =
             (shotReqAll.isNotEmpty ? '$shotReqAll\n\n' : '') +
-            '【本分镜改编要求（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容以场景条目为准）】\n$shotReq';
+            '【本分镜改编设定（怎么写：节奏/语感/详略/庸笔妙笔对照；情节内容以场景条目为准）】\n$shotReq';
       }
 
       // 阶段C：分镜填充（总是执行——重新生成=重新改编该场景）
@@ -7878,7 +7926,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
 
 /// v242：可折叠要求输入框——平时1行高，点击聚焦展开多行方便编辑，失焦收回。
 /// 非弹窗（就地展开），AnimatedSize平滑过渡（v468/A-/A+等按钮同款就地编辑理念）
-/// v705：改编要求输入框——折叠按键显式控制（不再依赖焦点判定）+状态持久化
+/// v705：改编设定输入框——折叠按键显式控制（不再依赖焦点判定）+状态持久化
 /// +展开自适应内容高度（maxLines:null）+字号全局记忆（A-/A+，flag持久化）
 class _CollapseReqField extends StatefulWidget {
   const _CollapseReqField({

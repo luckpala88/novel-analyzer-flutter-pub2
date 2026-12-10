@@ -161,7 +161,7 @@ class WorldBook {
   String requirements;
   Map<String, String> arcRequirements;
   Map<String, String> sceneRequirements;
-  Map<String, String> shotRequirements; // v1751：分镜层独立改编要求（怎么写：节奏/语感/详略/庸笔妙笔），键=弧线_场景
+  Map<String, String> shotRequirements; // v1751：分镜层独立改编设定（怎么写：节奏/语感/详略/庸笔妙笔），键=弧线_场景
   bool deduceMode;
   /// v225：改编模式三选一：'auto'（按有无要求自动判断，默认兼容旧数据）/
   /// 'original'（强制原样整理）/ 'reskin'（换皮）/ 'deduce'（推演）
@@ -214,7 +214,7 @@ class WorldBook {
   }) : nameMapManual = nameMapManual ?? {}, continuePlans = continuePlans ?? {},
        reqEnabled = reqEnabled ?? {};
 
-  /// v1507：生效改编要求=用户稿按勾选拼接（AI优化稿已废除——聊天页工具直写用户稿）
+  /// v1507：生效改编设定=用户稿按勾选拼接（AI优化稿已废除——聊天页工具直写用户稿）
   String combinedReq(String userKey) {
     final u = (arcRequirements[userKey] ?? '').trim();
     final uOn = reqEnabled['u_$userKey'] ?? true;

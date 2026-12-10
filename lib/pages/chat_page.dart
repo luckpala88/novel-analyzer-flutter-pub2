@@ -1186,7 +1186,7 @@ class _ChatPageState extends State<ChatPage>
         : tool == 'start_batch_shots'
             ? '启动批量拆分镜（长任务，当前书全部已划分未拆场景）'
             : tool == 'save_adapt_req'
-                ? '把聊定的改编要求写入「弧线${args['arc'] ?? '?'}${args['layer'] == 'scene' ? '场景${args['scene'] ?? '?'}' : ''}」用户改编要求：\n${args['requirement'] ?? ''}'
+                ? '把聊定的改编设定写入「弧线${args['arc'] ?? '?'}${args['layer'] == 'scene' ? '场景${args['scene'] ?? '?'}' : ''}」用户改编设定：\n${args['requirement'] ?? ''}'
                 : '$tool ${args.toString()}';
     final ok = await showDialog<bool>(
       context: context,
