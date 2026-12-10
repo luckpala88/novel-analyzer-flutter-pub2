@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'package:share_plus/share_plus.dart';
+
+import '../utils/chat_io.dart'; // v1744：导出/导入编解码
 import 'dart:io';
 import 'dart:math' as dmath;
 import 'dart:ui' as ui;
@@ -858,19 +860,22 @@ class _ChatPageState extends State<ChatPage>
       _toast('当前会话为空');
       return;
     }
-    final sb = StringBuffer();
-    sb.writeln('【会话】' + sess.title);
-    sb.writeln('【导出】' + DateTime.now().toString().substring(0, 19));
-    for (final m in sess.messages) {
-      sb.writeln('--- ' + (m.role == 'user' ? '用户' : 'AI') + ' ---');
-      sb.writeln(m.content);
+    // v1744：编解码收口ChatIO（工具楼层单独标"工具结果"，旧版一律标AI）
+    final fname = ChatIO.exportFileName(sess.title);
+    final rel = state.storage.getBackupPath(fname);
+    // v1744修复：此前用相对路径直接File()写——相对的是进程工作目录（安卓=根目录），
+    // backups/目录既不在书目下也多半无写权限=导出静默失败。改走storage.writeFile（按书目目录解析）
+    final ok = state.storage.writeFile(rel, ChatIO.build(sess.title, sess.messages));
+    final base = state.storage.baseDirPath;
+    final abs = base.isEmpty ? rel : '$base/$rel';
+    _log(ok
+        ? '[聊天] 已导出：$abs（${sess.messages.length}条）'
+        : '❌ [聊天] 导出失败：$abs（${state.storage.lastWriteError}）');
+    if (!ok) {
+      _toast('导出失败：${state.storage.lastWriteError}');
+      return;
     }
-    final fname =
-        'chat_' + sess.title.replaceAll(RegExp(r'[\\/:*?"<>|]'), '_') + '.txt';
-    final path = state.storage.getBackupPath(fname);
-    File(path).writeAsStringSync(sb.toString());
-    _log('[聊天] 已导出：' + path);
-    await Share.shareXFiles([XFile(path)], text: sess.title);
+    await Share.shareXFiles([XFile(abs)], text: sess.title);
   }
 
   Future<void> _importSession(AppState state) async {
@@ -884,29 +889,8 @@ class _ChatPageState extends State<ChatPage>
       _toast('读取失败：' + e.toString());
       return;
     }
-    // 解析 --- 用户 --- / --- AI --- 分段；无分隔符则整段作为第一条用户消息
-    final msgs = <ChatMessage>[];
-    final re = RegExp(r'^--- (用户|AI) ---\s*$', multiLine: true);
-    final matches = re.allMatches(content).toList();
-    if (matches.isEmpty) {
-      msgs.add(ChatMessage(
-          role: 'user',
-          content: content.trim(),
-          ts: DateTime.now().millisecondsSinceEpoch));
-    } else {
-      for (var i = 0; i < matches.length; i++) {
-        final start = matches[i].end;
-        final end =
-            i + 1 < matches.length ? matches[i + 1].start : content.length;
-        final body = content.substring(start, end).trim();
-        if (body.isEmpty) continue;
-        msgs.add(ChatMessage(
-          role: matches[i].group(1) == '用户' ? 'user' : 'assistant',
-          content: body,
-          ts: DateTime.now().millisecondsSinceEpoch,
-        ));
-      }
-    }
+    // v1744：解析收口ChatIO（兼容旧导出）
+    final msgs = ChatIO.parse(content, DateTime.now().millisecondsSinceEpoch);
     if (msgs.isEmpty) {
       _toast('未解析到消息');
       return;
