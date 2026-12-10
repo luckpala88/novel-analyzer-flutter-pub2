@@ -2,6 +2,7 @@
 // All LLM prompt templates as Dart string builders
 
 import '../models/world_book.dart';
+import '../models/scene.dart'; // v1745：统一原著输入用Scene模型
 import 'chinese_number.dart';
 import 'text_cleaner.dart';
 
@@ -2144,6 +2145,70 @@ class PromptBuilder {
         '⚠️ comment必须为"弧线N：新故事标题"格式。${deduce ? "推演模式：剧情内容按新设定推演，与原著情节零重叠，但⚠️ 全书统一规则：条目与人设一律使用原著原名（人名/地名/宗派/功法/物品等所有专有名词原样保留，禁止起新名、禁止替换）——改名由名称映射表在输出层统一处理，条目里出现任何新名都是错误——推演的是事件/冲突/设定层，名称层保持原名。" : "换皮模式：按改编要求转换，结构比例对应原著。用户没给具体要求时：执行基础换皮——冲突形式/背景设定转换，但⚠️ 全书统一规则：条目与人设一律使用原著原名（人名/地名/宗派/功法/物品等所有专有名词原样保留，禁止起新名、禁止替换）——改名由名称映射表在输出层统一处理，条目里出现任何新名都是错误，句式结构与语感锚原样保留。"}';
   }
 
+  /// v1745（TA 16:53定稿）：三层统一原著输入——当前弧线"分镜页"的全部内容
+  /// （弧线概述+各场景概述+各分镜拍名/拍类/主题/扣题/庸笔/妙笔）。
+  /// 弧线/场景/分镜三层改编的user prompt共用这一份，各层只有改编要求不同。
+  /// themesOnly=推演模式：原著内容零暴露（v257），只给题目链（主题+拍类+分镜数）。
+  static String buildArcOriginalBlock({
+    required int arcNumber,
+    required String title,
+    required String arcSummary,
+    required List<Scene> scenes,
+    int focusSceneIdx = -1,
+    bool themesOnly = false,
+  }) {
+    final sb = StringBuffer();
+    if (themesOnly) {
+      sb.writeln('## 原著题目链（v1745：推演模式只给题目不给内容——弧线主题+各场景主题/拍类/分镜拍类顺序）');
+      final t = themeOf(arcSummary);
+      sb.writeln('弧线主题：${t.isNotEmpty ? t : '$title（弧线标题即命题缩写）'}');
+      for (var i = 0; i < scenes.length; i++) {
+        final sc = scenes[i];
+        final st = themeOf(sc.summary);
+        final bc = sc.arcBeatClass.trim();
+        sb.write('场景${i + 1}：${st.isNotEmpty ? st : sc.name}${bc.isNotEmpty ? '（$bc）' : ''}');
+        if (i == focusSceneIdx) sb.write(' ← 本次要改编的场景');
+        if (sc.shots.isNotEmpty) {
+          final chain = sc.shots
+              .map((sh) => sh.beatClass.trim().isEmpty ? '未标' : sh.beatClass.trim())
+              .join('→');
+          sb.write('｜分镜${sc.shots.length}镜，拍类顺序：$chain');
+        }
+        sb.writeln();
+      }
+      sb.writeln();
+      return sb.toString();
+    }
+    sb.writeln('## 原著全貌（v1745：弧线$arcNumber 分镜页全文——弧线/场景/分镜三层改编共用这一份原著输入，原著数据只看这里）');
+    sb.writeln('弧线$arcNumber：$title');
+    if (arcSummary.trim().isNotEmpty) sb.writeln('弧线概述：$arcSummary');
+    for (var i = 0; i < scenes.length; i++) {
+      final sc = scenes[i];
+      final bc = sc.arcBeatClass.trim();
+      sb.write('场景${i + 1}：${sc.name}（${sc.chapterRange}${bc.isNotEmpty ? '·$bc' : ''}）');
+      if (i == focusSceneIdx) sb.write(' ← 本次要改编的场景');
+      sb.writeln();
+      if (sc.summary.trim().isNotEmpty) sb.writeln('概述：${sc.summary.trim()}');
+      for (var k = 0; k < sc.shots.length; k++) {
+        final sh = sc.shots[k];
+        final bt = beatTag({'field': sh.field, 'beat_class': sh.beatClass});
+        sb.write('分镜${k + 1}：${bt.isNotEmpty ? bt : '（无拍名）'}');
+        if (sh.theme.trim().isNotEmpty) sb.write('｜主题：${sh.theme.trim()}');
+        sb.writeln();
+        if (sh.point.trim().isNotEmpty) sb.writeln('  扣题：${sh.point.trim()}');
+        if (sh.plain.trim().isNotEmpty) sb.writeln('  庸笔：${sh.plain.trim()}');
+        if (sh.craft.trim().isNotEmpty) sb.writeln('  妙笔：${sh.craft.trim()}');
+        if (sh.point.trim().isEmpty && sh.plain.trim().isEmpty && sh.craft.trim().isEmpty && sh.how.trim().isNotEmpty) {
+          sb.writeln('  内容：${sh.how.trim()}'); // 旧存量（三段式之前）兜底
+        }
+      }
+      sb.writeln();
+    }
+    sb.writeln('（v1745作答纪律：改编=同一道题写不同的作文——各场景按它自己的题目作答；新概述/新事件与某个场景题目冲突时，以题目为准）');
+    sb.writeln();
+    return sb.toString();
+  }
+
   /// buildArcSummaryEntryUserPrompt — 弧线总结条目的user prompt
   static String buildArcSummaryEntryUserPrompt(
     dynamic arcItem,
@@ -2151,6 +2216,7 @@ class PromptBuilder {
     int sceneCount,
     int arcNumber, [
     String bible = '', // v621：故事圣经（弧线2+注入，弧线1时圣经尚未生成）
+    String originalFull = '', // v1745：三层统一原著输入（弧线分镜页全文）
   ]) {
     final arc = arcItem is Map ? arcItem : <String, dynamic>{};
     final analysis = arc['analysis'] is Map ? arc['analysis'] as Map : {};
@@ -2192,6 +2258,12 @@ class PromptBuilder {
         sb.writeln('$k：$v');
       }
     });
+    if (originalFull.isNotEmpty) {
+      sb.writeln(originalFull.trimRight());
+      sb.writeln('（v1745：新弧线概述按上面各场景题目逐场景作答——每个场景一句因果递推，'
+          '具体事件细节留给场景层展开，不在这里一次写死；弧线主题+不可逆落点必须写到）');
+      sb.writeln();
+    }
     // v1249：弧线目的/逐场景目的废除——因果链概述已承担编排策略
     final scenes = arcData['scenes'] as List? ?? [];
     if (scenes.isNotEmpty) {
@@ -2271,6 +2343,7 @@ class PromptBuilder {
     bool deduce = false,
     List<Map<String, dynamic>>? castRoles,
     String bible = '', // v621：故事圣经
+    String originalFull = '', // v1745：三层统一原著输入（弧线分镜页全文；推演模式=题目链）
   }) {
     final arc = arcItem is Map ? arcItem : <String, dynamic>{};
     final analysis = arc['analysis'] is Map ? arc['analysis'] as Map : {};
@@ -2309,6 +2382,11 @@ class PromptBuilder {
       sb.writeln('## 已改编的前序场景（既成事实：本场景必须与之连贯——');
       sb.writeln('人物名/事件/道具/伏笔状态一律沿用，禁止与本区内容矛盾）');
       sb.writeln(adaptedFrames);
+      sb.writeln();
+    }
+    if (originalFull.isNotEmpty) {
+      // v1745：统一原著输入（换皮=分镜页全文；推演=只给题目链）——本场景按自己的题目作答
+      sb.writeln(originalFull.trimRight());
       sb.writeln();
     }
     // v257：推演模式框架隐内容层——场景名/概述/原著焦点节奏全是内容层，
@@ -2419,6 +2497,7 @@ class PromptBuilder {
     String prevShots = '', // v593→v620：场景内前面全部已改编镜（衔接锚）
     String prevSceneTail = '', // v620：上一场景结尾已改编镜（跨场景衔接锚）
     String bible = '', // v621：故事圣经
+    String originalFull = '', // v1745：三层统一原著输入（弧线分镜页全文；推演模式=题目链）
   }) {
     final sb = StringBuffer();
     sb.writeln('⚠️ 全书统一命名规则（最高优先级）：场景标题/概述/各维度值一律使用原著原名指代角色/地点/组织/功法/物品等专有名词，禁止为配合新世界观发明任何新名——设定层可以修仙化/换背景，名称层保持原名（改名由名称映射表在输出层统一处理）。若用户改编要求与新命名规则冲突，命名仍保持原名');
@@ -2436,6 +2515,11 @@ class PromptBuilder {
       sb.writeln(cast);
       sb.writeln();
       sb.writeln('⚠️ 人名纪律（A方案，最高优先级）：分镜里所有人物/地点/物品一律用**原著名**指称——人设卡/映射表只用于判断角色定位对应（原著分镜里"主角"的动作由卡中定位为主角的那位原著角色执行），禁止把映射表右列的新名写进分镜——新名由输出层统一替换，分镜里出现任何新名=错误');
+      sb.writeln();
+    }
+    if (originalFull.isNotEmpty) {
+      // v1745：统一原著输入——原著分镜拍名（拍类）与分镜主题是第三级题目，本镜按题目作答
+      sb.writeln(originalFull.trimRight());
       sb.writeln();
     }
     if (requirements.isNotEmpty) {

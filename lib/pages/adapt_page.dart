@@ -41,6 +41,31 @@ class _AdaptPageState extends State<AdaptPage>
   /// v904b：弧线场景统一取数——全局场景流切片（arc.sceneFrom/To 1-based）
   /// 优先，arcScenes（拆镜回填）/analysis.scenes 兜底。v882删旧划分链后
   /// 未重拆弧线的arcScenes恒空，改编链各步骤全靠这里读到场景
+  /// v1745（TA 16:53定稿）：三层统一原著输入——当前弧线"分镜页"全文
+  /// （推演模式deduce=只给题目链，原著内容零暴露；概述取法与弧线卡/讨论侧同序：
+  /// 详细概述→拆解概述→分组概述）
+  String _arcOriginalBlock(AppState state, String arcKey, List<Scene> scenes,
+      {int focusSceneIdx = -1, bool deduce = false}) {
+    final arc = state.allArcs.firstWhere(
+      (a) => a.number.toString() == arcKey,
+      orElse: () => state.allArcs.first,
+    );
+    final an = state.arcAnalyses[arcKey];
+    final detailed =
+        ((an?.metadata?['arc_summary_detailed'] ?? '') as String?)?.trim() ?? '';
+    final sum = detailed.isNotEmpty
+        ? detailed
+        : (an?.arcSummary.isNotEmpty == true ? an!.arcSummary : arc.summary);
+    return PromptBuilder.buildArcOriginalBlock(
+      arcNumber: arc.number,
+      title: arc.title,
+      arcSummary: sum,
+      scenes: scenes,
+      focusSceneIdx: focusSceneIdx,
+      themesOnly: deduce,
+    );
+  }
+
   List<Scene> _arcScenesOf(AppState state, String arcKey) {
     final arc = state.allArcs.firstWhere(
       (a) => a.number.toString() == arcKey,
@@ -6701,6 +6726,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
           scenes.length,
           arc.number,
           bibleAtA, // v621：故事圣经
+          _arcOriginalBlock(state, arcKey, scenes), // v1745：三层统一原著输入
         );
         if (mounted) {
           final confirmed = await PromptPreview.maybePreview(
@@ -6905,6 +6931,8 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             deduce: deduce,
             castRoles: castRoles,
             bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+            originalFull: _arcOriginalBlock(state, arcKey, scenes,
+                focusSceneIdx: si, deduce: deduce), // v1745
           );
           if (mounted) {
             final confirmed = await PromptPreview.maybePreview(
@@ -7021,6 +7049,8 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
               prevShots: prevBuf.toString(),
               prevSceneTail: prevSceneTail, // v620：跨场景衔接锚
               bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+              originalFull: _arcOriginalBlock(state, arcKey, scenes,
+                  focusSceneIdx: si, deduce: deduce), // v1745
             );
             final shotSys = PromptBuilder.buildShotFillSystemPrompt(
               deduce,
@@ -7101,6 +7131,8 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             cast: arcSummaryText, // v216：改编后弧线总结全文（人设卡+世界观+伏笔等，分镜在其上生长）
             deduce: deduce, // v216：推演模式下分镜内容与原著零重叠
             bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+            originalFull: _arcOriginalBlock(state, arcKey, scenes,
+                focusSceneIdx: si, deduce: deduce), // v1745
           );
           if (mounted) {
             final confirmed = await PromptPreview.maybePreview(
@@ -7341,6 +7373,8 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
           arcItem,
           sceneIdx,
           sceneReqAll,
+          originalFull: _arcOriginalBlock(state, arcKey, scenes,
+              focusSceneIdx: sceneIdx, deduce: deduce), // v1745
           arcContext: arcContextBuf.toString(),
           adaptedFrames: adaptedFramesBuf.toString(),
           deduce: deduce,
@@ -7411,6 +7445,8 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         cast: _castFromArcEntry(state, arcKey),
         deduce: deduce,
         bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+        originalFull: _arcOriginalBlock(state, arcKey, scenes,
+            focusSceneIdx: sceneIdx, deduce: deduce), // v1745
       );
       // v570：scene层到此为止（分镜留给分镜页重改编）
       if (layer == 'scene') {
