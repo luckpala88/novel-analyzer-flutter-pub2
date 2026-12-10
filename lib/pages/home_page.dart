@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'dart:convert';
 
 import 'package:flutter/material.dart';
+import '../utils/app_version.dart';
 import 'package:provider/provider.dart';
 import '../utils/text_cleaner.dart'; // v799
 import 'package:http/http.dart' as http;
@@ -1363,8 +1364,8 @@ class _HomePageState extends State<HomePage>
   }
 
   // ===== 检查更新 =====
-  static const int _appVersion = 1754;
-  static const String _appVersionStr = '1754'; // v1378：显示版（与APK文件名一致，b后缀进显示）
+  static const int _appVersion = AppVersion.build; // v1755：单源化（AppVersion）
+  static const String _appVersionStr = AppVersion.v; // v1378：显示版（与APK文件名一致，b后缀进显示）
   // v497：token占位符——私有仓存占位符，镜像仓Actions编译时用secret注入
   // （公开镜像源码零token；APK下载仍走私有仓Release）
   static const String _updateToken = '__UPD_TOKEN_OLD__';
