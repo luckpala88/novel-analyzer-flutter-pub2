@@ -36,7 +36,7 @@ const String agentToolDoc = '''
 14. {"tool":"get_shots","args":{"arc":1,"scene":2}} —— 读分镜（只读）：arc=弧线号，scene=该弧线内场景序号。返回该场景全部分镜的field/how/end_text清单。用户说"看某弧线某场景的分镜"用这个；读切片用get_scene
 15. {"tool":"search_content","args":{"keyword":"关键词","field":"all","scope":"scenes"}} —— 内容搜索（只读）。scope="scenes"(默认)=已扫描场景流（48章场景切片+概述）；scope="book"=全书章节库原文（含未扫描章节，返回命中章号+摘录，覆盖1670章全库）。field可选"text"/"summary"/"all"(默认，仅scenes模式)。用户问"哪里提到XX/某情节在第几章/找关于XX的场景"用这个——已扫章节优先搜scenes（有场景定位），未扫内容或全书范围用scope="book"；没命中换同义词再搜
 16. {"tool":"query_help","args":{"topic":"关键词"}} —— 查《功能说明书》（只读）：topic=功能关键词（如"改编""画图""云同步""路径""续写"）；省略topic=返回章节目录。返回1-2个最相关章节全文（含用法+注意点）。用户问"某功能怎么用/要注意什么/文件存哪/和同事解释某功能"时先查手册再回答，答案以手册为准，禁止凭空编造功能细节
-17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2}} —— 改编讨论三件套（只读，v1746）：返回该弧线的原著全貌（分镜页全文：弧线/各场景概述与拍类/各分镜拍名·主题·扣题·庸笔·妙笔）+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编要求（全局/弧线/场景/映射表/故事圣经）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）。讨论改编、聊改编要求、问"原著这道题怎么换设定写"时先调这个
+17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2}} —— 改编讨论三件套（只读，v1746）：返回该弧线的原著全貌（分镜页全文：弧线/各场景概述与拍类/各分镜拍名·主题·扣题·庸笔·妙笔）+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编要求（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）。讨论改编、聊改编要求、问"原著这道题怎么换设定写"时先调这个
 规则：一次只发一个指令，发出后停止等待结果；任务完成后用自然语言汇报结果；用户闲聊时不要发指令；问功能用法/注意点/文件路径时先用query_help查手册再答。
 ''';
 
@@ -130,11 +130,7 @@ AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> 
     buf.writeln('改编映射表（全书级）：');
     buf.writeln(map);
   }
-  final bible = (wb?.adaptBible ?? '').trim();
-  if (bible.isNotEmpty) {
-    buf.writeln('故事圣经（累积式全书总结）：');
-    buf.writeln(bible);
-  }
+  // v1749：故事圣经不再下发（前情提要已含前弧线完整改编内容，圣经=二手总结）
   // v1747：前情提要——前面已改编弧线在世界书里的已有内容（与改编生成侧同源）
   final prior = state.priorAdaptedContext(arcNum);
   if (prior.isNotEmpty) {

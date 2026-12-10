@@ -6708,7 +6708,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         if (hasReq) {
           summarySys += state.writerStyleBlock; // v954：改编模式注入风格卡（原样整理模式不注）
         }
-        final bibleAtA = state.worldBook?.adaptBible.trim() ?? ''; // v621
+        final bibleAtA = ''; // v621圣经注入废除（v1749，TA 19:45）：前情提要v1747已发前弧线完整改编内容（概述+九件套+场景框架），圣经是累积总结二手货，会过时还会与之打架
         final summaryUser = PromptBuilder.buildArcSummaryEntryUserPrompt(
           arcItem,
           combinedReq,
@@ -6919,7 +6919,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             adaptedFrames: adaptedFramesBuf.toString(),
             deduce: deduce,
             castRoles: castRoles,
-            bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+            bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时
             originalFull: _arcOriginalBlock(state, arcKey, scenes,
                 focusSceneIdx: si, deduce: deduce), // v1745
           );
@@ -7037,7 +7037,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
               onlyShotIdx: shi,
               prevShots: prevBuf.toString(),
               prevSceneTail: prevSceneTail, // v620：跨场景衔接锚
-              bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+              bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时
               originalFull: _arcOriginalBlock(state, arcKey, scenes,
                   focusSceneIdx: si, deduce: deduce), // v1745
             );
@@ -7119,7 +7119,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
             requirements: sceneReqAll,
             cast: arcSummaryText, // v216：改编后弧线总结全文（人设卡+世界观+伏笔等，分镜在其上生长）
             deduce: deduce, // v216：推演模式下分镜内容与原著零重叠
-            bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+            bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时
             originalFull: _arcOriginalBlock(state, arcKey, scenes,
                 focusSceneIdx: si, deduce: deduce), // v1745
           );
@@ -7374,7 +7374,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
           adaptedFrames: adaptedFramesBuf.toString(),
           deduce: deduce,
           castRoles: castRoles,
-          bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+          bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时
         );
         if (mounted) {
           final confirmed = await PromptPreview.maybePreview(
@@ -7439,7 +7439,7 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         requirements: sceneReqAll,
         cast: _castFromArcEntry(state, arcKey),
         deduce: deduce,
-        bible: state.worldBook?.adaptBible.trim() ?? '', // v621
+        bible: '', // v621圣经注入废除（v1749，TA 19:45）：前情提要已发前弧线完整改编内容，圣经=累积总结二手货且会过时
         originalFull: _arcOriginalBlock(state, arcKey, scenes,
             focusSceneIdx: sceneIdx, deduce: deduce), // v1745
       );
