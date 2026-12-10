@@ -3,6 +3,7 @@ import 'package:flutter/services.dart' show rootBundle;
 import '../models/scene.dart';
 import '../models/world_book.dart';
 import '../state/app_state.dart';
+import '../utils/prompt_builder.dart'; // v1746：改编讨论三件套复用改编侧原著全貌
 
 /// v840：聊天agent工具层——AI按约定JSON输出指令，本文件解析执行
 /// 读类工具静默执行；写类工具（切书/启动批量任务）由调用方弹确认后执行
@@ -35,8 +36,98 @@ const String agentToolDoc = '''
 14. {"tool":"get_shots","args":{"arc":1,"scene":2}} —— 读分镜（只读）：arc=弧线号，scene=该弧线内场景序号。返回该场景全部分镜的field/how/end_text清单。用户说"看某弧线某场景的分镜"用这个；读切片用get_scene
 15. {"tool":"search_content","args":{"keyword":"关键词","field":"all","scope":"scenes"}} —— 内容搜索（只读）。scope="scenes"(默认)=已扫描场景流（48章场景切片+概述）；scope="book"=全书章节库原文（含未扫描章节，返回命中章号+摘录，覆盖1670章全库）。field可选"text"/"summary"/"all"(默认，仅scenes模式)。用户问"哪里提到XX/某情节在第几章/找关于XX的场景"用这个——已扫章节优先搜scenes（有场景定位），未扫内容或全书范围用scope="book"；没命中换同义词再搜
 16. {"tool":"query_help","args":{"topic":"关键词"}} —— 查《功能说明书》（只读）：topic=功能关键词（如"改编""画图""云同步""路径""续写"）；省略topic=返回章节目录。返回1-2个最相关章节全文（含用法+注意点）。用户问"某功能怎么用/要注意什么/文件存哪/和同事解释某功能"时先查手册再回答，答案以手册为准，禁止凭空编造功能细节
+17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2}} —— 改编讨论三件套（只读，v1746）：返回该弧线的原著全貌（分镜页全文：弧线/各场景概述与拍类/各分镜拍名·主题·扣题·庸笔·妙笔）+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编要求（全局/弧线/场景）。arc必填；scene=该弧线内场景序号（可省）。讨论改编、聊改编要求、问"原著这道题怎么换设定写"时先调这个
 规则：一次只发一个指令，发出后停止等待结果；任务完成后用自然语言汇报结果；用户闲聊时不要发指令；问功能用法/注意点/文件路径时先用query_help查手册再答。
 ''';
+
+/// v1746（TA 17:22）：改编讨论三件套——与改编生成侧同一份输入：
+/// ①原著全貌（弧线分镜页全文=buildArcOriginalBlock，三层改编共用那份）
+/// ②上层已改编数据（弧线改编条目全文；带scene时附该场景改编块）
+/// ③当前改编要求（全局+弧线+场景）
+AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> args) {
+  final wb = state.worldBook;
+  final arcNum = int.tryParse('${args['arc'] ?? ''}');
+  if (arcNum == null || arcNum < 1) {
+    return AgentToolResult(tool, false, '缺arc参数（弧线号，弧线列表用get_arcs查）');
+  }
+  final arcKey = '$arcNum';
+  final arc = state.allArcs.where((a) => a.number.toString() == arcKey).toList();
+  if (arc.isEmpty) {
+    return AgentToolResult(tool, false, '弧线$arcNum不存在（弧线列表用get_arcs查）');
+  }
+  // 场景源与改编侧_arcScenesOf一致：全局场景流切片优先，其次弧线零件场景
+  final gs = state.globalScenes;
+  final a0 = arc.first;
+  final scenes = (a0.sceneFrom >= 1 && a0.sceneTo >= a0.sceneFrom && gs.length >= a0.sceneTo)
+      ? gs.sublist(a0.sceneFrom - 1, a0.sceneTo)
+      : (state.arcScenes[arcKey] ?? state.arcAnalyses[arcKey]?.scenes ?? <Scene>[]);
+  final an = state.arcAnalyses[arcKey];
+  final detailed = ((an?.metadata?['arc_summary_detailed'] ?? '') as String?)?.trim() ?? '';
+  final sum = detailed.isNotEmpty
+      ? detailed
+      : (an?.arcSummary.isNotEmpty == true ? an!.arcSummary : a0.summary);
+  final scnArg = args['scene'];
+  final scn = scnArg == null ? -1 : (int.tryParse('$scnArg') ?? -1);
+  final buf = StringBuffer();
+  buf.writeln('【原著全貌（v1745三层改编共用的同一份原著输入）】');
+  buf.writeln(PromptBuilder.buildArcOriginalBlock(
+    arcNumber: a0.number,
+    title: a0.title,
+    arcSummary: sum,
+    scenes: scenes,
+    focusSceneIdx: scn - 1,
+  ));
+  // ②上层已改编数据
+  String? arcEntryKey;
+  String? sceneEntryKey;
+  wb?.entries.forEach((k, e) {
+    if (e.arcKey != arcKey) return;
+    if (e.sceneTag == null || e.sceneTag!.isEmpty) {
+      arcEntryKey ??= k;
+    } else if (scn >= 1 &&
+        (e.sceneTag == '${arcKey}_$scn' || e.sceneTag == '${arcKey}_${scn - 1}')) {
+      sceneEntryKey ??= k;
+    }
+  });
+  buf.writeln('【上层已改编数据】');
+  final arcContent = arcEntryKey == null ? null : wb!.entries[arcEntryKey]!.content;
+  if (arcContent == null || arcContent.trim().isEmpty) {
+    buf.writeln('（弧线$arcNum还没有改编数据——先在改编页生成弧线改编概述；讨论可基于原著全貌和改编要求进行）');
+  } else {
+    buf.writeln('◆ 弧线$arcNum改编条目全文（含弧线新概述/人设/冲突/伏笔九件套+各场景新框架）：');
+    buf.writeln(arcContent);
+  }
+  if (scn >= 1) {
+    if (sceneEntryKey != null) {
+      buf.writeln('◆ 场景$scn独立改编条目：');
+      buf.writeln(wb!.entries[sceneEntryKey]!.content);
+    } else if (arcContent != null) {
+      final thisMatch = RegExp(r'场景\s*$scn\s*[：:]').firstMatch(arcContent);
+      if (thisMatch == null) {
+        buf.writeln('（弧线条目里还没有场景$scn的新框架——该场景尚未改编）');
+      } else {
+        final nextRe = RegExp(
+          r'场景\s*\d+\s*[：:]|【世界观设定】|【人设】|【矛盾冲突】|【伏笔】|【弧线功能】|【不可逆变化】|【情绪曲线】|【作者脑洞】',
+        );
+        final after = arcContent.substring(thisMatch.end);
+        final next = nextRe.allMatches(after).isEmpty ? null : nextRe.allMatches(after).first;
+        final end = thisMatch.end + (next?.start ?? after.length);
+        buf.writeln('◆ 场景$scn改编块（弧线条目内，含新框架与已填分镜）：');
+        buf.writeln(arcContent.substring(thisMatch.start, end).trim());
+      }
+    }
+  }
+  // ③改编要求
+  buf.writeln('【当前改编要求】');
+  final g = (wb?.requirements ?? '').trim();
+  final ar = (wb?.arcRequirements[arcKey] ?? '').trim();
+  final sr = scn >= 1 ? (wb?.sceneRequirements['${arcKey}_$scn'] ?? '').trim() : '';
+  buf.writeln('全局要求：${g.isEmpty ? '（无）' : g}');
+  buf.writeln('弧线$arcNum改编要求：${ar.isEmpty ? '（无）' : ar}');
+  if (scn >= 1) buf.writeln('场景$scn改编要求：${sr.isEmpty ? '（无）' : sr}');
+  final ctx = buf.toString();
+  return AgentToolResult(tool, true, ctx);
+}
 
 /// 解析AI回复中的工具指令（返回null=非指令）
 ({String tool, Map<String, dynamic> args})? parseToolCall(String text) {
@@ -180,6 +271,8 @@ Future<AgentToolResult> runTool(AppState state, String tool,
       }
       return AgentToolResult(tool, true,
           '弧线$an场景$scn「${sc.name}」（${sc.chapterRange}）共${sc.shots.length}个分镜：\n\n$buf');
+    case 'get_adapt_context': // v1746：改编讨论三件套
+      return _adaptContext(state, tool, args);
     case 'search_content': // v1345：全书内容搜索
       final kw = '${args['keyword'] ?? ''}'.trim();
       if (kw.isEmpty) {
