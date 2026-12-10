@@ -2951,8 +2951,8 @@ class AppState extends ChangeNotifier {
 
   /// v1507：改编讨论——从改编页弧线/场景行跳聊天页，自动建定向会话
   /// （带目标上下文首条消息；AI聊定后用save_adapt_req工具写回用户改编要求）
-  void openAdaptChat({required bool isScene, required String arcKey,
-      int sceneIdx = -1, bool isShot = false}) {
+  Future<void> openAdaptChat({required bool isScene, required String arcKey,
+      int sceneIdx = -1, bool isShot = false, BuildContext? dialogContext}) async {
     final wb = worldBook;
     Arc? arc;
     for (final a in allArcs) {
@@ -3043,7 +3043,56 @@ class AppState extends ChangeNotifier {
           '{"tool":"save_adapt_req","args":{"layer":"arc","arc":$arcKey,"requirement":"聊定的要求全文"}}。'
           '写入内容=纯要求文本，禁止夹带客套与解释。');
     }
-    final id = newChatSession();
+    // v1752（TA 22:48定稿）：同一弧线的讨论（弧线/场景/分镜）默认进同一条创作讨论
+    // 记录——有记录时弹窗询问，默认继续；无记录直接新建
+    final adaptRe = RegExp('^弧线$arcKey(场景\\d+)?(分镜)?改编讨论\$');
+    final candidates = chatSessions
+        .where((c) => adaptRe.hasMatch(c.title))
+        .toList();
+    int lastTs(ChatSession c) =>
+        c.messages.isEmpty ? c.createdAt : c.messages.last.ts;
+    candidates.sort((a, b) => lastTs(b) - lastTs(a));
+    var id = '';
+    if (candidates.isNotEmpty && dialogContext != null) {
+      final c = candidates.first;
+      final reuse = await showDialog<bool>(
+        context: dialogContext,
+        builder: (ctx) => AlertDialog(
+          title: const Text('创作讨论记录'),
+          content: Text(
+              '弧线$arcKey已有讨论记录「${c.title}」（${c.messages.length}条消息）。\n'
+              '继续将把本次讨论追加进该记录；新建则开一条新记录。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('新建记录'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('继续上次讨论'),
+            ),
+          ],
+        ),
+      );
+      if (reuse != true) {
+        return; // 用户取消或选择新建
+      }
+      id = c.id;
+      // 记录挪到列表首位并激活（与新会话同待遇）
+      chatSessions.removeWhere((x) => x.id == id);
+      chatSessions.insert(0, c);
+      chatActiveId = id;
+      saveChatSessions();
+    } else if (candidates.isNotEmpty) {
+      // 无dialogContext（防御）：直接复用最近记录
+      id = candidates.first.id;
+      chatSessions.removeWhere((x) => x.id == id);
+      chatSessions.insert(0, candidates.first);
+      chatActiveId = id;
+      saveChatSessions();
+    } else {
+      id = newChatSession();
+    }
     for (final s in chatSessions) {
       if (s.id == id) {
         s.title = title;
