@@ -506,6 +506,20 @@ class AppState extends ChangeNotifier {
       final f = File('${storage.baseDirPath}/api_log.txt');
       _logFile = f;
       if (await f.exists()) {
+        // v1761b：巨日志保险——api_log.txt只增不减，全量读入=启动内存 spike嫌疑
+        // 超过2000行先同步截尾再读（回填仍只取200行）
+        try {
+          final len = await f.length();
+          if (len > 512 * 1024) {
+            final raw = await f.readAsString();
+            final tail = raw
+                .split('\n')
+                .where((l) => l.trim().isNotEmpty)
+                .toList();
+            if (tail.length > 400) tail.removeRange(0, tail.length - 400);
+            await f.writeAsString(tail.join('\n') + '\n');
+          }
+        } catch (_) {}
         final content = await f.readAsString();
         final lines =
             content.split('\n').where((l) => l.trim().isNotEmpty).toList();
