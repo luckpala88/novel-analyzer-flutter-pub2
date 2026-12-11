@@ -16,6 +16,7 @@ import '../utils/json_repair.dart';
 import '../utils/prompt_preview.dart';
 import '../utils/text_cleaner.dart';
 import '../utils/name_map.dart';
+import '../services/adapt_ledger.dart';
 import '../widgets/api_config_panel.dart';
 import '../widgets/api_log_panel.dart';
 import '../widgets/v119_ui.dart';
@@ -3619,6 +3620,8 @@ Future<void> _planNewSceneShots(AppState state, Arc? arc, {int? sceneNum, String
         systemPrompt: PromptBuilder.buildContinueShotPlanSystemPrompt() +
             state.writerStyleBlock, // v954：作家风格卡注入（新场景结构规划也学讲法）
         userPrompt: '$arcEntryBlock\n\n'
+            // v1771：改编账本（截至本弧线之前）
+            '${state.adaptLedgerBlock(state.adaptLedgerBefore(int.tryParse(arcKey) ?? 0), untilArc: (int.tryParse(arcKey) ?? 1) - 1)}\n\n'
             '${failReason == null ? '' : '【⚠️ 上一稿被设计自审否决——必须针对以下问题推翻重做】\n$failReason\n\n'}'
             '${PromptBuilder.buildContinueShotPlanUserPrompt(
           entryBrief: entryBrief,
@@ -4202,6 +4205,8 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
           '$prevCtx\n\n'
           '【续写语料（本弧线零件/前情概述/未回收伏笔/人物基准——人物与设定以此为准，禁止另起炉灶）】\n${state.continueCorpus('$newNum', includeAnchor: false)}\n\n'
           '${failReason == null ? '' : '【⚠️ 上一稿被设计自审否决——必须针对以下问题推翻重做】\n$failReason\n\n'}'
+          // v1771：改编账本（截至上一弧线——实体状态/未回收伏笔唯一事实源）
+          '${state.adaptLedgerBlock(state.adaptLedgerBefore(newNum), untilArc: newNum - 1)}\n\n'
           '【新弧线编号】N=$newNum';
       // v783：词链检查（wbPromptPreview开启时弹预览确认）
       final okSend = await PromptPreview.maybePreview(
@@ -4314,6 +4319,12 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
       );
       wb.arcStatus['$newNum'] = 'generated';
       state.saveWorldBook();
+      // v1771：写入的是用户审阅定稿的内容——此时滚动改编账本（重复写入幂等）
+      try {
+        await reconcileAdaptLedger(state: state, arcNum: newNum, log: _addLog);
+      } catch (e) {
+        _addLog('⚠ 弧线$newNum改编账本对账异常：$e');
+      }
       // v783：同步arcScan弧线列表——status='generated'（🧩AI规划标志），
       // 有正文回头重新扫描生成拆解数据后，各卡🧩标志自动消失
       state.arcScan ??= ArcScan(arcs: []);
@@ -5380,6 +5391,11 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                     primary: _mapPreview,
                     onTap: () => setState(() => _mapPreview = !_mapPreview),
                   ),
+                  // v1771：改编账本入口（改编/续写后世界的实体状态+未回收伏笔）
+                  MiniButton(
+                    label: '📒改编账本',
+                    onTap: () => showAdaptLedger(context, state),
+                  ),
                   const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                   Text(
                     '${entries.length}条目',
@@ -6207,6 +6223,7 @@ Future<void> _generateAll( AppState state, List<Arc> allArcs, String mode, { Str
           (k, e) => e.arcKey != null && e.arcKey!.isNotEmpty,
         );
         state.worldBook!.arcStatus.clear();
+        state.worldBook!.adaptLedger = {}; // v1771：全量重编=改编账本从弧线1重建
         state.saveWorldBook();
       }
       var successCount = 0;
@@ -6234,6 +6251,10 @@ Future<void> _generateAll( AppState state, List<Arc> allArcs, String mode, { Str
             layer: layer,
             autoCapture: true, // v720：批量每步前自动采映射
           );
+          // v1771：弧线层完成后滚动改编账本（状态generated/arc_done才算完成）
+          if (layer == 'all' || layer == 'arc') {
+            await _adaptLedgerAfterGenerate(state, arc.number);
+          }
           if (state.worldBook!.arcStatus[arcKey] == 'generated' ||
               state.worldBook!.arcStatus[arcKey] == 'arc_done') {
             successCount++;
@@ -6266,6 +6287,18 @@ Future<void> _generateAll( AppState state, List<Arc> allArcs, String mode, { Str
           _statusText = '';
         });
       }
+    }
+  }
+
+  /// v1771：改编条目生成完成后滚动改编账本（弧线状态generated/arc_done才算完成；
+  /// 失败/终止不动账本；scene/shot层不改实体状态与伏笔，不重算）
+  Future<void> _adaptLedgerAfterGenerate(AppState state, int arcNum) async {
+    final st = state.worldBook?.arcStatus['$arcNum'];
+    if (st != 'generated' && st != 'arc_done') return;
+    try {
+      await reconcileAdaptLedger(state: state, arcNum: arcNum, log: _addLog);
+    } catch (e) {
+      _addLog('⚠ 弧线$arcNum改编账本对账异常：$e');
     }
   }
 
@@ -6351,6 +6384,10 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       layer: layer,
       autoCapture: autoCapture,
     );
+        // v1771：弧线层完成后滚动改编账本
+        if (layer == 'all' || layer == 'arc') {
+          await _adaptLedgerAfterGenerate(state, arc.number);
+        }
       } finally {
         state.saveWorldBook();
         if (mounted) {

@@ -14,6 +14,7 @@ import '../utils/name_map.dart';
 import '../utils/v469_style.dart';
 import '../widgets/api_config_panel.dart';
 import '../widgets/v_scroll_bar.dart'; // v771
+import '../services/adapt_ledger.dart';
 import '../widgets/v119_ui.dart';
 import '../widgets/arc_parts_view.dart';
 import '../widgets/content_font.dart';
@@ -283,6 +284,11 @@ class _WorldBookPageState extends State<WorldBookPage>
                   MiniButton(
                     label: '导出',
                     onTap: () => _exportSillyTavern(state),
+                  ),
+                  // v1771：改编账本（改编/续写后世界的实体状态+未回收伏笔）
+                  MiniButton(
+                    label: '📒改编账本',
+                    onTap: () => showAdaptLedger(context, state),
                   ),
                                     // v288：生成内容字号（本页独立）
                   ContentFontButtons(
@@ -744,7 +750,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
             child: SelectableText.rich(
               TextSpan(
                 children: V469Style.contentSpans(
-                  (sc['lines'] as List<String>).join('\n'),
+                  wbLineFix((sc['lines'] as List<String>).join('\n')),
                   fontSize: 11,
                 ),
               ),
@@ -808,7 +814,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         // 世界观facts行[系统]标签紫色加粗+功能行缩进灰字（同_buildArcParts）
         final spans = <InlineSpan>[];
         for (final raw in buf) {
-          final t = raw.trim();
+          final t = wbLineFix(raw).trim();
           if (t.isEmpty) continue;
           final isItem = t.startsWith('- ') || t.startsWith('-');
           final body = isItem ? t.replaceFirst(RegExp(r'^-\s*'), '') : t;

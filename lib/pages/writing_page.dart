@@ -3167,7 +3167,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
         final corpus = state.continueCorpus(arcKey.toString(), includeAnchor: false);
         _addLog('🟦 续写语料组装完成：${corpus.length}字（锚点${prevEnding.length}字·来源$prevSource·切片段${sliceContext.length}字·文风范文${styleSample.length}字）');
       }
-      final String userPrompt;
+      String userPrompt; // v1771：非final——生成后追加改编账本块
       if (isContinue) {
         userPrompt = PromptBuilder.buildContinueWritingUserPrompt(
           corpus: state.continueCorpus(arcKey.toString(), includeAnchor: false),
@@ -3212,6 +3212,10 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
         styleSample: styleSample,
         );
       }
+      // v1771：改编账本注入（截至本弧线之前——改编后世界的实体状态/未回收伏笔唯一事实源）
+      final lgArc = int.tryParse(arcKey) ?? 0;
+      final lg = state.adaptLedgerBlock(state.adaptLedgerBefore(lgArc), untilArc: lgArc - 1);
+      if (lg.isNotEmpty) userPrompt = '$userPrompt\n\n$lg';
 
       final config = state.getApiConfig('writing');
       // v469对齐：提示词预览开关开启时，先弹预览确认后才发送（批量模式跳过——无人值守）

@@ -1345,47 +1345,67 @@ List<String> _normalizeConflicts(List raw) {
   return out;
 }
 
+/// v1771：外部账本容器——改编账本复用对账链时不碰分析侧AppState账本。
+/// ledger对账成功后被整体替换（调用方读容器取结果）；fore原地增删。
+class LedgerStore {
+  List<Map<String, dynamic>> ledger;
+  List<Map<String, dynamic>> fore;
+  LedgerStore(this.ledger, this.fore);
+}
+
 /// v1154：世界状态对账（零件提取第四任务）——上一版账本+本弧线零件→增量更新。
 /// 账本=实体状态单一事实源（AppState.stateLedger），每弧线快照进metadata可回溯
 /// v1172：返回true=账本已滚动更新；false=对账失败（账本保留上一版，零件不落盘）
 Future<bool> reconcileStateLedger({
   required AppState state,
-  required Arc arc,
-  required Map<String, dynamic> parts,
+  Arc? arc, // v1771：改用extStore+arcNumOverride时可空（续写新弧线无Arc对象）
+  Map<String, dynamic>? parts,
   required void Function(String msg) log,
+  // v1771：外部账本容器——改编账本借用同一条对账链（extStore非空时不碰分析侧
+  // AppState账本、不落分析侧弧线快照，由调用方自存）
+  LedgerStore? extStore,
+  String? rawPartBlock, // v1771：现成文本块（改编条目全文）替代结构化零件
+  String intro = '', // v1771：用户prompt首句（区分分析侧/改编侧）
+  int? arcNumOverride, // v1771：弧线号覆写（续写新弧线没有Arc对象）
 }) async {
-  final prevLedger = state.stateLedger.isEmpty ? '' : jsonEncode(state.stateLedger);
+  final ls = extStore ??
+      LedgerStore(state.stateLedger, state.foreshadowLedger);
+  final anum = arcNumOverride ?? arc?.number ?? 0;
+  final prevLedger = ls.ledger.isEmpty ? '' : jsonEncode(ls.ledger);
   // v1245：上一版伏笔账本编号清单（F1/F2…未回收条目）——对账AI顺带判回收
-  final openFore = state.foreshadowLedger
+  final openFore = ls.fore
       .where((e) => (e['status'] ?? 'open').toString() != 'paid')
       .toList();
   final prevForeshadow = openFore.isEmpty
       ? ''
       : [for (var i = 0; i < openFore.length; i++) 'F${i + 1}. ${openFore[i]['content']}（${openFore[i]['plantedAt'] ?? ''}种下）'].join('\n');
   final pb = StringBuffer();
-  final ov = parts['arc_summary']?.toString() ?? '';
+  final p = parts ?? const <String, dynamic>{}; // v1771
+  final ov = p?['arc_summary']?.toString() ?? '';
   if (ov.isNotEmpty) pb.writeln('【本弧线概述】\n$ov');
-  if (parts['characters'] != null) pb.writeln('【人设】${jsonEncode(parts['characters'])}');
-  if (parts['conflicts'] != null) pb.writeln('【矛盾冲突】${jsonEncode(parts['conflicts'])}');
-  if (parts['foreshadowing'] != null) pb.writeln('【伏笔】${jsonEncode(parts['foreshadowing'])}');
-  final ir = parts['irreversible_changes']?.toString() ?? '';
+  if (p?['characters'] != null) pb.writeln('【人设】${jsonEncode(p?['characters'])}');
+  if (p?['conflicts'] != null) pb.writeln('【矛盾冲突】${jsonEncode(p?['conflicts'])}');
+  if (p?['foreshadowing'] != null) pb.writeln('【伏笔】${jsonEncode(p?['foreshadowing'])}');
+  final ir = p?['irreversible_changes']?.toString() ?? '';
   if (ir.isNotEmpty) pb.writeln('【不可逆变化】$ir');
-  final facts = parts['worldbuilding_facts'] == null ? '' : jsonEncode(parts['worldbuilding_facts']);
+  final facts = p?['worldbuilding_facts'] == null ? '' : jsonEncode(p?['worldbuilding_facts']);
   if (facts.isNotEmpty) pb.writeln('【世界观facts】$facts');
+  if (rawPartBlock != null) pb.write(rawPartBlock); // v1771
   if (pb.toString().trim().isEmpty) {
-    log('⛔ 弧线${arc.number}无零件可对账');
+    log('⛔ 弧线${anum}无零件可对账');
     return false;
   }
-  final config = state.getApiConfig('arc');
+  final config = state.getApiConfig(extStore == null ? 'arc' : 'adapt'); // v1771：改编侧走改编API分区
   // v1179：对账与其他任务同款重试一次（实测对账输出无效直接终止整批太脆）
   Future<ApiResult> callReconcile() => state.api.callApi(
-        task: '世界状态对账', // v824任务级反馈
+        task: extStore == null ? '世界状态对账' : '改编账本对账', // v824任务级反馈
         systemPrompt: PromptBuilder.buildLedgerReconcileSystemPrompt(),
         userPrompt: PromptBuilder.buildLedgerReconcileUserPrompt(
-          arcNum: arc.number,
+          arcNum: anum,
           prevLedger: prevLedger,
           partBlock: pb.toString(),
           prevForeshadow: prevForeshadow, // v1245
+          intro: intro, // v1771
         ),
         apiConfig: config,
       );
@@ -1399,19 +1419,19 @@ Future<bool> reconcileStateLedger({
             ((out['changed'] as List?)?.isNotEmpty ?? false) ||
             ((out['added'] as List?)?.isNotEmpty ?? false));
     if (!bad) break;
-    log('↻ 弧线${arc.number}状态对账无效，重试（$attempt/2）…');
+    log('↻ 弧线${anum}状态对账无效，重试（$attempt/2）…');
     r = await callReconcile();
     out = r.isSuccess ? JsonRepair.parseResponse(r.content) : null;
   }
   if (!r.isSuccess) {
-    log('⚠ 弧线${arc.number}状态对账请求失败：${r.error}——账本保留上一版');
+    log('⚠ 弧线${anum}状态对账请求失败：${r.error}——账本保留上一版');
     return false;
   }
   final list = out?['ledger'];
   // v1195：增量格式（无ledger键）放行，由下方merge处理；全量格式仍验空
   final isInc = list is! List;
   if (!isInc && list.isEmpty) {
-    log('⚠ 弧线${arc.number}状态对账输出无效——账本保留上一版');
+    log('⚠ 弧线${anum}状态对账输出无效——账本保留上一版');
     return false;
   }
   final newLedger = <Map<String, dynamic>>[];
@@ -1445,7 +1465,7 @@ Future<bool> reconcileStateLedger({
     };
     // 保序合并：旧账本顺序遍历，removed剔除、changed覆盖、其余原样
     final seen = <String>{};
-    for (final e0 in state.stateLedger) {
+    for (final e0 in ls.ledger) {
       final k = entKey(e0);
       if (removedNames.contains(k.split('|').last) || removedNames.contains(k)) continue;
       seen.add(k);
@@ -1460,11 +1480,11 @@ Future<bool> reconcileStateLedger({
         newLedger.add(entry.value);
       }
     }
-    log('ℹ 弧线${arc.number}增量对账：变更${changedByKey.length}+新增${addedByKey.length}-剔除$removedNames.length，合并后${newLedger.length}实体');
+    log('ℹ 弧线${anum}增量对账：变更${changedByKey.length}+新增${addedByKey.length}-剔除$removedNames.length，合并后${newLedger.length}实体');
   } else {
     if (list is! List) {
       // v1195：重试后仍无变更无账本（changed/added/removed全空）——保留上一版
-      log('⚠ 弧线${arc.number}状态对账输出无变更无账本——保留上一版');
+      log('⚠ 弧线${anum}状态对账输出无变更无账本——保留上一版');
       return false;
     }
     for (final e in list) {
@@ -1472,11 +1492,14 @@ Future<bool> reconcileStateLedger({
     }
   }
   if (newLedger.isEmpty) {
-    log('⚠ 弧线${arc.number}状态对账账本为空——保留上一版');
+    log('⚠ 弧线${anum}状态对账账本为空——保留上一版');
     return false;
   }
-  state.stateLedger = newLedger;
-  state.saveStateLedger();
+  ls.ledger = newLedger;
+  if (extStore == null) {
+    state.stateLedger = ls.ledger;
+    state.saveStateLedger();
+  }
   // ===== v1245：伏笔账本顺带滚动（独立降级——更新失败只警告，不影响零件/实体账本）=====
   final fsRaw = out?['foreshadow'];
   if (fsRaw is Map) {
@@ -1496,7 +1519,7 @@ Future<bool> reconcileStateLedger({
       final entry = openFore[idx];
       entry['status'] = 'paid';
       entry['payoff'] = where; // 回收位置+情况（第X章回收：…）
-      entry['paidArc'] = arc.number;
+      entry['paidArc'] = anum;
       dirty = true;
     }
     // added：新种下伏笔入账（id顺延，plantedArc=本弧线，plantedAt=AI给的章位）
@@ -1504,48 +1527,48 @@ Future<bool> reconcileStateLedger({
       if (a0 is! Map) continue;
       final content = (a0['content'] ?? '').toString().trim();
       if (content.isEmpty) continue;
-      final maxId = state.foreshadowLedger.isEmpty
+      final maxId = ls.fore.isEmpty
           ? 0
-          : state.foreshadowLedger
+          : ls.fore
               .map((e) => (e['id'] as num?)?.toInt() ?? 0)
               .reduce((a, b) => a > b ? a : b);
-      state.foreshadowLedger.add({
+      ls.fore.add({
         'id': maxId + 1,
         'content': content,
         'plantedAt': (a0['plantedAt'] ?? '').toString().trim(),
-        'plantedArc': arc.number,
+        'plantedArc': anum,
         'status': 'open',
         'payoff': '',
       });
       dirty = true;
     }
     if (dirty) {
-      state.saveForeshadowLedger();
-      final openCnt = state.foreshadowLedger.where((e) => (e['status'] ?? 'open').toString() != 'paid').length;
-      log('✓ 弧线${arc.number}伏笔账本已更新（回收${paidList.length}条，新增${addedList.length}条，未回收$openCnt）');
+      if (extStore == null) state.saveForeshadowLedger();
+      final openCnt = ls.fore.where((e) => (e['status'] ?? 'open').toString() != 'paid').length;
+      log('✓ 弧线${anum}伏笔账本已更新（回收${paidList.length}条，新增${addedList.length}条，未回收$openCnt）');
     }
     // v1251：快照总是落（无动态也继承当前账态）——每弧线都有独立"截至本弧线"
     // 的账单时点（最后弧线=总账单），且剪断回滚不缺中间锚点
-    final fkey = arc.number.toString();
+    final fkey = anum.toString();
     final fanalysis = state.arcAnalyses[fkey];
-    if (fanalysis != null) {
+    if (fanalysis != null && extStore == null) {
       fanalysis.metadata = {
         ...?fanalysis.metadata,
-        'foreshadow_ledger_snapshot': List.of(state.foreshadowLedger), // 快照可回溯
+        'foreshadow_ledger_snapshot': List.of(ls.fore), // 快照可回溯
       };
       state.saveArcAnalyses();
     }
   }
-  final key = arc.number.toString();
+  final key = anum.toString();
   final analysis = state.arcAnalyses[key];
-  if (analysis != null) {
+  if (analysis != null && extStore == null) {
     analysis.metadata = {
       ...?analysis.metadata,
       'state_ledger_snapshot': newLedger, // 快照可回溯
     };
     state.saveArcAnalyses();
   }
-  log('✓ 弧线${arc.number}世界状态账本已更新（${newLedger.length}实体，快照已存）');
+  log('✓ 弧线${anum}世界状态账本已更新（${newLedger.length}实体，快照已存）');
   return true;
 }
 

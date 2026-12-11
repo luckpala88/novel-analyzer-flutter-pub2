@@ -3161,9 +3161,12 @@ class PromptBuilder {
     required String prevLedger,
     required String partBlock,
     String prevForeshadow = '', // v1245：上一版伏笔账本（编号清单，对账顺带滚动）
+    String intro = '', // v1771：首句覆写（改编侧对账）
   }) {
     final sb = StringBuffer();
-    sb.writeln('刚完成弧线$arcNum的零件提取，更新世界状态账本：');
+    sb.writeln(intro.isNotEmpty
+        ? intro
+        : '刚完成弧线$arcNum的零件提取，更新世界状态账本：');
     sb.writeln();
     if (prevLedger.isNotEmpty) {
       sb.writeln('【上一版账本】');

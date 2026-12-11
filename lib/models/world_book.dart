@@ -158,6 +158,8 @@ class WorldbuildingSystem {
 class WorldBook {
   Map<String, WBEntry> entries;
   Map<String, String> arcStatus;
+  /// v1771：改编账本快照（键=弧线号；值={entities:[...],fore:[...]}）
+  Map<String, dynamic> adaptLedger;
   String requirements;
   Map<String, String> arcRequirements;
   Map<String, String> sceneRequirements;
@@ -179,6 +181,7 @@ class WorldBook {
     arcRequirements.clear();
     sceneRequirements.clear();
     shotRequirements.clear(); // v1751：同生命周期（清空/重分不残留）
+    adaptLedger = {}; // v1771：改编账本随派生数据同清（条目没了账本即失效）
     deduceSkeletons.clear();
     adaptBible = '';
     // originalBible保留：原著圣经源于原著静态因果链,与改编重扫无关
@@ -198,6 +201,7 @@ class WorldBook {
     this.arcRequirements = const {},
     this.sceneRequirements = const {},
     this.shotRequirements = const {},
+    Map<String, dynamic>? adaptLedger, // v1771：改编账本快照
     this.deduceMode = false,
     this.adaptMode = 'auto',
     this.adaptBible = '',
@@ -211,7 +215,8 @@ class WorldBook {
     Map<String, String>? continuePlans,
     this.nameMapReq = '',
     Set<String>? nameMapManual,
-  }) : nameMapManual = nameMapManual ?? {}, continuePlans = continuePlans ?? {},
+  }) : adaptLedger = adaptLedger ?? {}, // v1771：必须可变（const{}不可写）
+       nameMapManual = nameMapManual ?? {}, continuePlans = continuePlans ?? {},
        reqEnabled = reqEnabled ?? {};
 
   /// v1507：生效改编设定=用户稿按勾选拼接（AI优化稿已废除——聊天页工具直写用户稿）
@@ -241,6 +246,7 @@ class WorldBook {
       entries: entriesRaw.map(
         (k, v) => MapEntry(k, WBEntry.fromJson(v as Map<String, dynamic>)),
       ),
+      adaptLedger: Map<String, dynamic>.from(json['adaptLedger'] as Map? ?? {}),
       arcStatus:
           (json['arcStatus'] as Map<String, dynamic>?)?.map(
             (k, v) => MapEntry(k, v.toString()),
@@ -301,6 +307,7 @@ class WorldBook {
     'continueReq': continueReq,
     'continuePlans': continuePlans.map((k, v) => MapEntry(k, v)),
     'arcStatus': arcStatus,
+    if (adaptLedger.isNotEmpty) 'adaptLedger': adaptLedger,
     'requirements': requirements,
     'arcRequirements': arcRequirements,
     'shotRequirements': shotRequirements,

@@ -3079,6 +3079,98 @@ class AppState extends ChangeNotifier {
       }
       buf.writeln();
     }
+    // v1771：前情提要末尾带改编账本（截至N-1——实体状态+未回收伏笔的唯一事实源）
+    final lg = adaptLedgerBefore(arcNum);
+    if (lg != null) {
+      final b = adaptLedgerBlock(lg, untilArc: arcNum - 1);
+      if (b.isNotEmpty) {
+        buf.writeln();
+        buf.writeln(b);
+      }
+    }
+    return buf.toString().trimRight();
+  }
+
+  // ===== v1771：改编账本（改编/续写后世界的实体状态+伏笔，按弧线快照存
+  // worldbook.adaptLedger——条目生成后对账滚动，随worldbook.json存盘/同步）=====
+  /// 某弧线的改编账本快照（该弧线世界书条目必须仍在——条目删了快照即失效）
+  Map<String, List<Map<String, dynamic>>>? adaptLedgerAt(int arcNum) {
+    final wb = worldBook;
+    if (wb == null) return null;
+    final raw = wb.adaptLedger['$arcNum'];
+    if (raw is! Map) return null;
+    final hasEntry = wb.entries.values.any((e) => e.arcKey == '$arcNum');
+    if (!hasEntry) return null;
+    List<Map<String, dynamic>> pick(String k) {
+      final v = raw[k];
+      if (v is! List) return [];
+      return [
+        for (final x in v)
+          if (x is Map) x.map((a, b) => MapEntry(a.toString(), b)),
+      ];
+    }
+    return {'entities': pick('entities'), 'fore': pick('fore')};
+  }
+
+  /// v1771：改编弧线N的「当前账本」=N之前最近一条已改编弧线的快照
+  /// （始终从N-1快照重算不叠加——重改编幂等；续写/创作弧线N正文时同理：
+  /// N的剧情在正文里尚未发生，只能看到N-1的账）
+  Map<String, List<Map<String, dynamic>>>? adaptLedgerBefore(int arcNum) {
+    for (var n = arcNum - 1; n >= 1; n--) {
+      final s = adaptLedgerAt(n);
+      if (s != null) return s;
+    }
+    return null;
+  }
+
+  /// v1771：最新改编账本（全库最大弧线号的快照，弧线页/世界书页查看用）
+  int adaptLedgerLatestNum() {
+    final wb = worldBook;
+    if (wb == null) return 0;
+    var maxN = 0;
+    for (final k in wb.adaptLedger.keys) {
+      final n = int.tryParse(k) ?? 0;
+      if (n > maxN && adaptLedgerAt(n) != null) maxN = n;
+    }
+    return maxN;
+  }
+
+  Map<String, List<Map<String, dynamic>>>? adaptLedgerLatest() {
+    final n = adaptLedgerLatestNum();
+    return n == 0 ? null : adaptLedgerAt(n);
+  }
+
+  /// v1771：账本文本块（注入prompt用；snap空返回空串）
+  String adaptLedgerBlock(
+    Map<String, List<Map<String, dynamic>>>? snap, {
+    int untilArc = 0,
+  }) {
+    if (snap == null) return '';
+    final es = snap['entities'] ?? const [];
+    final fs = (snap['fore'] ?? const [])
+        .where((e) => (e['status'] ?? 'open').toString() != 'paid')
+        .toList();
+    if (es.isEmpty && fs.isEmpty) return '';
+    final buf = StringBuffer();
+    buf.writeln(
+      '【改编账本（截至弧线$untilArc——改编后世界的实体状态与未回收伏笔，唯一事实源：后续剧情必须与之连续，死亡/易主/结盟/位置迁移不得无故复原，未回收伏笔须有交代，禁与账本矛盾）】',
+    );
+    if (es.isNotEmpty) {
+      buf.writeln('实体（类别｜名称｜当前状态｜更新于弧线M）：');
+      for (final e in es) {
+        buf.writeln(
+          '- ${e['category'] ?? '其他'}｜${e['name'] ?? ''}｜${e['state'] ?? ''}｜弧线${e['lastArc'] ?? ''}',
+        );
+      }
+    }
+    if (fs.isNotEmpty) {
+      buf.writeln('未回收伏笔（种下未兑现，后续须回收或推进）：');
+      var i = 0;
+      for (final f in fs) {
+        i++;
+        buf.writeln('  F$i. ${f['content'] ?? ''}（${f['plantedAt'] ?? ''}种下）');
+      }
+    }
     return buf.toString().trimRight();
   }
 

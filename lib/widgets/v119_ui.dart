@@ -461,6 +461,31 @@ Widget writerStyleButton(BuildContext context, dynamic state) {
 
 /// v1279：七字段彩色渲染——【字段头】按字段语义配色加粗，字段内容正文色
 /// 数据层纯文本零emoji原则不变：颜色只在浏览层渲染，不进数据
+/// v1771：世界书条目显示换行归一（TA 23:42截图：AI存盘丢换行——人设名单连成一串并粘住
+/// 首个角色/「功能抽象」跟在名目清单同一行/分镜六维用｜连成一整段）。**仅显示层**：
+/// 存盘与prompt注入内容不动（v1750同款：渲染侧兜底）。
+/// ①「功能抽象」/「功能：」粘在行中→另起一行 ②分镜六维「｜主题/扣题/庸笔/妙笔」前换行缩进
+/// ③人设名单每个「名（定位）」独立一行，且不粘住首个角色详情。
+String wbLineFix(String t) => t
+    .replaceAllMapped(
+      RegExp(r'(?<=[^\n\s✳*＊])[ \t]*(?=[✳*＊]?[ \t]*功能抽象)'),
+      (_) => '\n',
+    )
+    .replaceAllMapped(
+      RegExp(r'([）)。；;])\s*(?=功能[:：])'),
+      (m) => '${m[1]}\n',
+    )
+    .replaceAll(
+      RegExp(r'\s*｜\s*(?=(?:主题|扣题|庸笔|妙笔|编排链)[:：])'),
+      '\n　｜',
+    )
+    .replaceAllMapped(
+      RegExp(
+        r'(（(?:主角|盟友|配角|反派|路人|导师|敌人|龙套)[^）]{0,8}）)\s*(?=\S)',
+      ),
+      (m) => '${m[1]}\n',
+    );
+
 class FieldColoredText extends StatelessWidget {
   final String text;
   final double fontSize;
@@ -496,7 +521,7 @@ class FieldColoredText extends StatelessWidget {
     final spans = <TextSpan>[];
     // v1304：换行兜底——AI输出字段头前无换行（【期望演进】粘在上行尾部）
     // 组件级统一修复：所有页面（分镜/场景/世界书/改编）一次生效
-    final fixedText = text
+    final fixedText = wbLineFix(text)
         .replaceAll(RegExp('([^\\n])【'), '\$1\n【')
         .replaceAll(RegExp('(弧线\\d+概述[：:])(?=[^\\n])'), '\$1\n');
     // v1302：按行预处理——行首[体系名]紫标签/行首「功能：」灰字（世界书
