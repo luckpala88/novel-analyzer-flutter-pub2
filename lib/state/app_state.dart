@@ -501,31 +501,34 @@ class AppState extends ChangeNotifier {
   }
 
   /// v1475：日志文件初始化——启动时读回api_log.txt尾部200条（死机前日志不丢）
+  /// v1763：根治启动OOM嫌疑——api_log.txt只增不减（数月累积可达上百MB），
+  /// 全量readAsString=每次启动内存spike，超限即进程被杀（v1758-v1762安全/极简
+  /// 模式全灭实证：每种模式都死在读日志这一步）。改RandomAccessFile只读尾部
+  /// 256KB并把文件截尾重写——任何体积都是恒定内存
   Future<void> initLogPersistence() async {
     try {
       final f = File('${storage.baseDirPath}/api_log.txt');
       _logFile = f;
       if (await f.exists()) {
-        // v1761b：巨日志保险——api_log.txt只增不减，全量读入=启动内存 spike嫌疑
-        // 超过2000行先同步截尾再读（回填仍只取200行）
-        try {
-          final len = await f.length();
-          if (len > 512 * 1024) {
-            final raw = await f.readAsString();
-            final tail = raw
-                .split('\n')
-                .where((l) => l.trim().isNotEmpty)
-                .toList();
-            if (tail.length > 400) tail.removeRange(0, tail.length - 400);
-            await f.writeAsString(tail.join('\n') + '\n');
-          }
-        } catch (_) {}
-        final content = await f.readAsString();
+        final raf = await f.open(mode: FileMode.append);
+        final len = await raf.length();
+        const tailBytes = 256 * 1024;
+        await raf.setPosition(len > tailBytes ? len - tailBytes : 0);
+        final chunk = await raf.read(len > tailBytes ? tailBytes : len);
+        await raf.close();
+        var text = utf8.decode(chunk, allowMalformed: true);
+        // 尾读起点可能切断一行——丢弃首个不完整行
+        final firstNl = text.indexOf('\n');
+        if (len > tailBytes && firstNl >= 0) text = text.substring(firstNl + 1);
         final lines =
-            content.split('\n').where((l) => l.trim().isNotEmpty).toList();
+            text.split('\n').where((l) => l.trim().isNotEmpty).toList();
         if (lines.length > 200) lines.removeRange(0, lines.length - 200);
         apiLogs.addAll(lines);
         apiLogScopes.addAll(List.filled(lines.length, TaskScope.system)); // 回填日志无来源=全局可见
+        // 文件截尾重写——防继续膨胀
+        try {
+          await f.writeAsString(lines.join('\n') + '\n');
+        } catch (_) {}
       }
     } catch (_) {}
   }
@@ -1372,7 +1375,25 @@ class AppState extends ChangeNotifier {
     if (synced > 0) saveArcScan();
 
     // v833：聊天会话随书加载
-    loadChatSessions();
+    // v1763：chat_sessions.json巨文件保险——安全模式跳过；体积>3MB也跳过
+    // （聊天记录可长可大，jsonDecode全量=启动内存spike嫌疑之二）
+    if (bootSafeMode) {
+      apiLog('🛟 安全模式：聊天会话记录跳过加载（正常重启恢复）');
+      chatSessions = [];
+    } else {
+      try {
+        final csFile = File('${storage.baseDirPath}/${storage.bookPath}chat_sessions.json');
+        final csLen = await csFile.length();
+        if (csLen > 3 * 1024 * 1024) {
+          apiLog('⚠️ 聊天记录文件过大（${(csLen / 1024 / 1024).toStringAsFixed(1)}MB>3MB）——本次跳过加载防启动内存崩，记录未删');
+          chatSessions = [];
+        } else {
+          loadChatSessions();
+        }
+      } catch (_) {
+        loadChatSessions();
+      }
+    }
 
     // v210自愈：两步拆解历史上不写analyzedArcNumbers（只有一步拆解写）——
     // 有分镜数据却没标记的弧线补标记，否则v209严格化后改编页看不到这些弧线
