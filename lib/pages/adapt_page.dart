@@ -6305,36 +6305,38 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
         ).showSnackBar(const SnackBar(content: Text('该弧线尚无改编概述，先在"弧线改编"页生成')));
         return;
       }
-      final go = await showDialog<bool>(
-        context: context,
-        builder: (ctx) => Dialog(
-          insetPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
-          child: SizedBox(
-            width: double.maxFinite,
-            child: AlertDialog(
-              title: Text(
-                '改编${['弧线概述', '场景框架', '分镜'][_adaptLayer]}（弧线${arc.number}）',
-              ),
-              content: Text(
-                warn.isEmpty
-                    ? '依据：映射表+改编声明${layer == 'shot' ? '+改编后场景' : ''}。确认开始？'
-                    : '$warn\n\n确认继续？（原著拆解数据不受影响，可重刷恢复）',
-              ),
-              actions: [
-                TextButton(
-                  onPressed: () => Navigator.pop(ctx),
-                  child: const Text('取消'),
+      // v1767：无可清产物=不弹直接开始（TA 19:08：改编声明v1507已废+弹窗
+      // 没必要）；有会清空的下层改编成果才弹（防误清，非声明）
+      if (warn.isNotEmpty) {
+        final go = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => Dialog(
+            insetPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
+            child: SizedBox(
+              width: double.maxFinite,
+              child: AlertDialog(
+                title: Text(
+                  '改编${['弧线概述', '场景框架', '分镜'][_adaptLayer]}（弧线${arc.number}）',
                 ),
-                FilledButton(
-                  onPressed: () => Navigator.pop(ctx, true),
-                  child: const Text('确认改编'),
+                content: Text(
+                  '$warn\n\n确认继续？（原著拆解数据不受影响，可重刷恢复）',
                 ),
-              ],
+                actions: [
+                  TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('取消'),
+                  ),
+                  FilledButton(
+                    onPressed: () => Navigator.pop(ctx, true),
+                    child: const Text('确认改编'),
+                  ),
+                ],
+              ),
             ),
           ),
-        ),
-      );
-      if (go != true) return;
+        );
+        if (go != true) return;
+      }
       try {
         state.api.clearAbort();
         state.userAborted = false;
