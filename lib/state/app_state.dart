@@ -1388,18 +1388,21 @@ class AppState extends ChangeNotifier {
     if (synced > 0) saveArcScan();
 
     // v833：聊天会话随书加载
-    // v1763：chat_sessions.json巨文件保险——安全模式跳过；体积>3MB也跳过
-    // （聊天记录可长可大，jsonDecode全量=启动内存spike嫌疑之二）
+    // v1763：chat_sessions.json巨文件保险——安全模式跳过（v1766：跳过=禁止写盘）
+    // （聊天记录可长可大，jsonDecode全量=启动内存spike嫌疑之二；v1766大文件改Isolate解析）
     if (bootSafeMode) {
-      apiLog('🛟 安全模式：聊天会话记录跳过加载（正常重启恢复）');
+      apiLog('🛟 安全模式：聊天会话记录跳过加载（本轮聊天不落盘防覆盖旧记录，正常重启后恢复）');
       chatSessions = [];
+      chatHoldUnloaded = true; // v1766：未加载=禁止saveChatSessions写盘
     } else {
       try {
         final csFile = File('${storage.baseDirPath}/${storage.bookPath}chat_sessions.json');
         final csLen = await csFile.length();
         if (csLen > 3 * 1024 * 1024) {
-          apiLog('⚠️ 聊天记录文件过大（${(csLen / 1024 / 1024).toStringAsFixed(1)}MB>3MB）——本次跳过加载防启动内存崩，记录未删');
-          chatSessions = [];
+          // v1766：原跳过加载=聊天页空白且一存就覆盖旧文件（TA 14:50云包
+          // 100M+→80M嫌疑）——改Isolate后台解析：主线程不卡，记录照常用
+          apiLog('⏳ 聊天记录较大（${(csLen / 1024 / 1024).toStringAsFixed(1)}MB>3MB）——后台线程解析，记录照常可用');
+          await loadChatSessionsIsolated();
         } else {
           loadChatSessions();
         }
@@ -1880,6 +1883,10 @@ class AppState extends ChangeNotifier {
   // ===== v833：AI聊天会话（书级持久化chat_sessions.json，独立ApiService不被busy锁互斥） =====
   List<ChatSession> chatSessions = [];
   String chatActiveId = ''; // 当前会话id
+  // v1766：聊天记录本轮未加载（安全模式/解析中）=saveChatSessions禁止写盘——
+  // 否则内存空列表覆盖磁盘旧记录（TA 12-11云包100M+→80M嫌疑：今天多次
+  // 崩溃重启进安全模式后一动聊天就存）
+  bool chatHoldUnloaded = false;
 
   ChatSession? get chatActive {
     for (final s in chatSessions) {
@@ -1889,27 +1896,56 @@ class AppState extends ChangeNotifier {
   }
 
   void saveChatSessions() {
+    if (chatHoldUnloaded) {
+      apiLog('🛑 聊天记录本轮未加载——不写盘（防覆盖旧记录）；本条消息重启后不保留，正常重启即恢复');
+      return;
+    }
     storage.writeFile(
       '${storage.bookPath}chat_sessions.json',
       jsonEncode(chatSessions.map((s) => s.toJson()).toList()),
     );
   }
 
-  void loadChatSessions() {
+  /// v1766：大文件（>3MB）Isolate解析——主线程不卡；解析期间挂起写盘
+  static List<dynamic> _decodeChatJson(String raw) => jsonDecode(raw) as List;
+
+  Future<void> loadChatSessionsIsolated() async {
+    chatHoldUnloaded = true;
     final raw = storage.readFile('${storage.bookPath}chat_sessions.json');
     chatSessions = [];
     chatActiveId = '';
-    if (raw != null && raw.isNotEmpty) {
-      try {
-        chatSessions = ChatSession.listFromJson(jsonDecode(raw) as List);
-      } catch (e) {
-        debugPrint('Load chat_sessions error: $e');
-        chatSessions = [];
+    try {
+      if (raw != null && raw.isNotEmpty) {
+        _applyChatSessions(await compute(_decodeChatJson, raw));
       }
-      // v846：启动防御——坏数据隔离（单会话>200条/单消息>1MB截断丢弃，防启动build死循环）
-      final kept = <ChatSession>[];
-      for (final s in chatSessions.take(30)) {
-        final msgs = s.messages.take(200).toList();
+    } catch (e) {
+      apiLog('聊天记录后台解析失败：$e');
+    }
+    chatHoldUnloaded = false;
+  }
+
+  void loadChatSessions() {
+    chatHoldUnloaded = false; // v1766：同步加载完成=恢复正常写盘
+    final raw = storage.readFile('${storage.bookPath}chat_sessions.json');
+    chatSessions = [];
+    chatActiveId = '';
+    try {
+      if (raw != null && raw.isNotEmpty) {
+        _applyChatSessions(jsonDecode(raw) as List);
+      }
+    } catch (e) {
+      debugPrint('Load chat_sessions error: $e');
+      chatSessions = [];
+    }
+  }
+
+  /// v846防御+v1766抽公共：列表→内存（同步/Isolate两路共用）
+  void _applyChatSessions(List<dynamic> list) {
+    // v846：启动防御——坏数据隔离（单会话>200条/单消息>1MB截断丢弃，防启动build死循环）
+    final all = ChatSession.listFromJson(list);
+    final kept = <ChatSession>[];
+    for (final s in all.take(30)) {
+      final msgs = s.messages.take(200).toList();
         for (final m in msgs) {
           if (m.content.length > 1000000) m.content = m.content.substring(0, 1000000);
           // 坏附件隔离：data超8MB或图片base64非法→丢弃附件保文字
@@ -1920,9 +1956,8 @@ class AppState extends ChangeNotifier {
         kept.add(ChatSession(
             id: s.id, title: s.title, messages: msgs, createdAt: s.createdAt));
       }
-      chatSessions = kept;
-      if (chatSessions.isNotEmpty) chatActiveId = chatSessions.first.id;
-    }
+    chatSessions = kept;
+    if (chatSessions.isNotEmpty) chatActiveId = chatSessions.first.id;
   }
 
   String newChatSession() {

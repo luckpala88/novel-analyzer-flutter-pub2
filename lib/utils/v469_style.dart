@@ -1,7 +1,6 @@
 import 'dart:io' show Platform;
 
 import 'package:flutter/material.dart';
-import '../utils/v469_style.dart';
 
 /// v469视觉体系（照抄v318/v469的生成结果渲染样式）
 /// 字段级图标+颜色映射、镜头类型8色、徽章样式统一从此处取
