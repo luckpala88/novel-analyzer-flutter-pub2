@@ -45,8 +45,12 @@ class V469Style {
   static Color get readerText =>
       _night ? const Color(0xFFE3C88A) : const Color(0xFF000000);
   /// v1716：弧线卡正文的蓝灰字夜间提亮（TA 22:53续写页截图）；白天原值
+  /// v1765：修白天分支自调用递归（V469Style.arcBody→Stack Overflow进程秒崩，
+  /// TA 12-31空书目切续写页必崩实证；夜间分支不受影响=TA夜间用没暴露，
+  /// 卸载重装后夜间开关被清回白天=立刻引爆）——白天回v1716原值5B7A99
+  static const Color _arcBodyDay = Color(0xFF5B7A99);
   static Color get arcBody =>
-      _night ? const Color(0xFFA3C7EA) : V469Style.arcBody;
+      _night ? const Color(0xFFA3C7EA) : _arcBodyDay;
   static Color get bodyText =>
       _night ? const Color(0xFFDCD2C2) : const Color(0xFF0F172A);
   static Color get dimText =>
