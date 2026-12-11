@@ -435,6 +435,7 @@ class AppState extends ChangeNotifier {
   // 极简模式（崩过≥2次）：只保UI落地——loadAllData/loadSettings/cloudSync全跳过
   bool bootSafeMode = false;
   bool bootUltraMode = false;
+  String bootReport = ''; // v1764：极简模式排障屏文本
 
   Future<void> init() async {
     await storage.init();
@@ -456,6 +457,30 @@ class AppState extends ChangeNotifier {
       } catch (_) {}
     }
 
+    if (bootUltraMode) {
+      // v1764：极简模式=最小存活路径——跳过一切数据/书单/日志回填，只带
+      // 死机步骤+日志尾部4KB进纯文本排障屏（连主界面都不build）
+      try {
+        final lf = File('${storage.baseDirPath}/api_log.txt');
+        final raf = await lf.open(mode: FileMode.read);
+        final len = await raf.length();
+        await raf.setPosition(len > 4096 ? len - 4096 : 0);
+        final chunk = await raf.read(len > 4096 ? 4096 : len);
+        await raf.close();
+        final tailText = utf8.decode(chunk, allowMalformed: true);
+        bootReport = '极简排障模式：连续崩溃$crashCount次，上次死在步骤=[$diedStep]'
+            '\n本模式跳过全部数据加载（书单/数据/设置/云同步/日志回填），只显示本屏。'
+            '\n若本屏能进=凶手在数据加载链或主界面构建；本屏也崩=Dart之前层面（需数据线抓日志）。'
+            '\n\n--- 死机前日志尾部（4KB）---\n$tailText';
+      } catch (e) {
+        bootReport = '极简排障模式：连续崩溃$crashCount次，上次死在步骤=[$diedStep]'
+            '\n（日志尾部读取失败：$e）';
+      }
+      try {
+        bsFile.writeAsStringSync('booting:$crashCount:ultra-screen');
+      } catch (_) {}
+      return;
+    }
     currentBook = storage.currentBook;
     await _loadBookLastOpened();
     if (currentBook.isNotEmpty) _touchBookLastOpened(currentBook);
@@ -467,18 +492,6 @@ class AppState extends ChangeNotifier {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setInt('last_tab', 0);
       } catch (_) {}
-    }
-    if (bootUltraMode) {
-      // v1761极简模式：安全模式也崩过=凶手在剩余加载链里，全部跳过保UI落地
-      chapters = [];
-      _setupApiCallbacks();
-      await initLogPersistence();
-      apiLog('🛟 极简模式启动（连续崩溃${crashCount}次，上次死在步骤=[$diedStep]）——'
-          '数据/设置/云同步全未加载，仅供排障；截图终端后可正常重启再试');
-      try {
-        bsFile.writeAsStringSync('ok');
-      } catch (_) {}
-      return;
     }
     bsStep('loadAllData');
     await loadAllData();

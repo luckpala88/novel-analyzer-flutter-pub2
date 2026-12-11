@@ -433,6 +433,23 @@ class _AppShellState extends State<AppShell> {
     if (!_initialized) {
       return const Scaffold(body: Center(child: CircularProgressIndicator()));
     }
+    // v1764：极简排障屏——连续崩溃后只渲染纯文本（连主界面都不build）
+    final as0 = AppState.instance;
+    if (as0.bootUltraMode && as0.bootReport.isNotEmpty) {
+      return Scaffold(
+        backgroundColor: const Color(0xFF1A1A1A),
+        body: SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.all(12),
+            child: SelectableText(
+              as0.bootReport,
+              style: const TextStyle(
+                  fontSize: 12, color: Color(0xFFE8C87A), height: 1.5),
+            ),
+          ),
+        ),
+      );
+    }
 
     if (_initError != null) {
       return Scaffold(
