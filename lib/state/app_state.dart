@@ -168,8 +168,6 @@ class AppState extends ChangeNotifier {
   bool isAnalyzing = false;
   // 分析元数据：跟踪哪些弧线已拆解
   Map<String, dynamic> reportMeta = {}; // {analyzedArcNumbers: []}
-  // 模式总结
-  Map<String, dynamic>? lastPatternSummary;
   String lastOverallSummary = '';
   // 叙事线分类
   List<Map<String, dynamic>> narrativeLines = [];
@@ -2858,14 +2856,6 @@ class AppState extends ChangeNotifier {
       // v219：笔墨癖好（作者注意力画像——痴迷点/快进点/啰嗦点，推演写作的权重基准）
       'ink_hobby': arcMap['ink_hobby'],
     };
-    // v469对齐：结构模式存per-arc（pattern_summary.structural_patterns → 每条弧线）
-    final ps = json['pattern_summary'];
-    final structural = ps is Map
-        ? ps['structural_patterns']
-        : arcMap['structural_patterns'];
-    if (structural is List && structural.isNotEmpty) {
-      analysis.metadata!['structural_patterns'] = structural;
-    }
     // 场景+分镜（统一格式）
     final scenesJson = arcMap['scenes'] as List? ?? [];
     for (final scJson in scenesJson) {
@@ -3034,8 +3024,6 @@ class AppState extends ChangeNotifier {
       }
     }
     final result = <String, dynamic>{'arcs': arcs};
-    if (lastPatternSummary != null)
-      result['pattern_summary'] = lastPatternSummary;
     return result;
   }
 

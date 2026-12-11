@@ -108,14 +108,12 @@ class ArcScan {
   List<Arc> arcs;
   int scannedChapterCount;
   String overallSummary;
-  Map<String, dynamic>? patternSummary;
   String? lastScanTime;
 
   ArcScan({
     this.arcs = const [],
     this.scannedChapterCount = 0,
     this.overallSummary = '',
-    this.patternSummary,
     this.lastScanTime,
   });
 
@@ -128,7 +126,6 @@ class ArcScan {
           [],
       scannedChapterCount: json['scannedChapterCount'] ?? 0,
       overallSummary: json['overall_summary'] ?? json['overallSummary'] ?? '',
-      patternSummary: json['pattern_summary'] ?? json['patternSummary'],
       lastScanTime: json['lastScanTime'],
     );
   }
@@ -137,7 +134,6 @@ class ArcScan {
     'arcs': arcs.map((e) => e.toJson()).toList(),
     'scannedChapterCount': scannedChapterCount,
     'overall_summary': overallSummary,
-    if (patternSummary != null) 'pattern_summary': patternSummary,
     if (lastScanTime != null) 'lastScanTime': lastScanTime,
   };
 }

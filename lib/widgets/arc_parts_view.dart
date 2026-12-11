@@ -487,26 +487,7 @@ class ArcParts {
         );
       }
     }
-
-    // 11. 结构模式（per-arc，一步拆解时从pattern_summary提取）
-    final structural = _asList(md['structural_patterns']);
-    if (structural.isNotEmpty) {
-      widgets.add(_metaTitle('🏗️ 结构模式'));
-      for (final p in structural) {
-        widgets.add(
-          _metaItem([
-            TextSpan(
-              text: _asStr(p),
-              style: TextStyle(
-                fontSize: 12.5,
-                color: V469Style.textSec,
-                height: 1.5,
-              ),
-            ),
-          ]),
-        );
-      }
-    }
+    // 结构模式块已退役（v1767）：旧一步拆解pattern_summary遗留，现行prompt不产出
 
     return widgets;
   }
