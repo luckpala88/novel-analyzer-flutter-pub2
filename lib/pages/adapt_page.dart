@@ -6307,32 +6307,32 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
       }
       // v1767：无可清产物=不弹直接开始（TA 19:08：改编声明v1507已废+弹窗
       // 没必要）；有会清空的下层改编成果才弹（防误清，非声明）
+      // v1769：去外层Dialog+SizedBox壳（撑成整屏大纸面，TA 19:20"不用那么大只"）
+      // ——改普通AlertDialog按内容自适应，两行以内文字
       if (warn.isNotEmpty) {
         final go = await showDialog<bool>(
           context: context,
-          builder: (ctx) => Dialog(
-            insetPadding: const EdgeInsets.symmetric(horizontal: 8, vertical: 24),
-            child: SizedBox(
-              width: double.maxFinite,
-              child: AlertDialog(
-                title: Text(
-                  '改编${['弧线概述', '场景框架', '分镜'][_adaptLayer]}（弧线${arc.number}）',
-                ),
-                content: Text(
-                  '$warn\n\n确认继续？（原著拆解数据不受影响，可重刷恢复）',
-                ),
-                actions: [
-                  TextButton(
-                    onPressed: () => Navigator.pop(ctx),
-                    child: const Text('取消'),
-                  ),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(ctx, true),
-                    child: const Text('确认改编'),
-                  ),
-                ],
-              ),
+          builder: (ctx) => AlertDialog(
+            title: Text(
+              '改编${['弧线概述', '场景框架', '分镜'][_adaptLayer]}（弧线${arc.number}）',
+              style: const TextStyle(fontSize: 14),
             ),
+            contentPadding: const EdgeInsets.fromLTRB(16, 12, 16, 4),
+            content: Text(
+              '$warn\n\n确认继续？（原著拆解数据不受影响）',
+              style: const TextStyle(fontSize: 12, height: 1.5),
+            ),
+            actionsPadding: const EdgeInsets.only(right: 8, bottom: 4),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(ctx),
+                child: const Text('取消'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(ctx, true),
+                child: const Text('确认改编'),
+              ),
+            ],
           ),
         );
         if (go != true) return;
