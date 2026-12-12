@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
 import '../utils/v469_style.dart';
+import '../widgets/content_font.dart';
 import '../widgets/v119_ui.dart';
 import 'scene_stream.dart';
 
@@ -135,7 +136,10 @@ void showAdaptLedger(BuildContext context, AppState state) {
       maxChildSize: 0.92,
       minChildSize: 0.4,
       expand: false,
-      builder: (ctx, scrollCtrl) => Container(
+      // v1774：弹层字号A-/A+（TA 11:40；ContentFont 'ledger'键，与分析侧账本共用）
+      builder: (ctx, scrollCtrl) => SheetFontScale(
+        pageKey: 'ledger',
+        builder: (ctx2, fsc, setFs) => Container(
         decoration: BoxDecoration(
           color: Theme.of(ctx).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -152,6 +156,8 @@ void showAdaptLedger(BuildContext context, AppState state) {
                       style: const TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
                     ),
                   ),
+                  ContentFontButtons(pageKey: 'ledger', scale: fsc, onChanged: setFs),
+                  const SizedBox(width: 6),
                   MiniButton(
                     label: '复制',
                     onTap: () {
@@ -171,7 +177,7 @@ void showAdaptLedger(BuildContext context, AppState state) {
             ),
             Expanded(
               // v1682：滚动在外选择在内（SelectionArea包滚动=选字手势劫持拖动）
-              child: ListView(
+              child: SheetFontScale.scaled(ctx2, fsc, ListView(
                 controller: scrollCtrl,
                 padding: const EdgeInsets.fromLTRB(12, 4, 12, 24),
                 children: [
@@ -218,9 +224,10 @@ void showAdaptLedger(BuildContext context, AppState state) {
                     ),
                   ),
                 ],
-              ),
+              )),
             ),
           ],
+        ),
         ),
       ),
     ),

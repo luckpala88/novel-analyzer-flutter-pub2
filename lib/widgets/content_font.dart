@@ -76,3 +76,43 @@ class ContentFontButtons extends StatelessWidget {
     );
   }
 }
+
+/// v1774：弹层字号宿主——弹层（账本类）里放A-/A+用：异步读pageKey的倍率
+/// （ContentFont.load），改即存；builder拿到倍率与修改函数，正文区用
+/// [SheetFontScale.scaled]包一层随倍率缩放（弹层头部按钮自身不缩放防挤爆）。
+/// 系统字体缩放与用户倍率相乘（不吞用户系统设置）；RichText不跟随textScaler。
+class SheetFontScale extends StatefulWidget {
+  final String pageKey;
+  final Widget Function(BuildContext context, double scale, ValueChanged<double> setScale) builder;
+  const SheetFontScale({super.key, required this.pageKey, required this.builder});
+
+  /// 正文区随倍率缩放：SheetFontScale.scaled(ctx, fs, ListView(...))
+  static Widget scaled(BuildContext c, double scale, Widget child) => MediaQuery(
+        data: MediaQuery.of(c).copyWith(
+          textScaler: TextScaler.linear(MediaQuery.textScalerOf(c).scale(1) * scale),
+        ),
+        child: child,
+      );
+
+  @override
+  State<SheetFontScale> createState() => _SheetFontScaleState();
+}
+
+class _SheetFontScaleState extends State<SheetFontScale> {
+  double _scale = 1.0;
+  @override
+  void initState() {
+    super.initState();
+    ContentFont.load(widget.pageKey).then((v) {
+      if (mounted) setState(() => _scale = v);
+    });
+  }
+
+  void _change(double v) {
+    setState(() => _scale = v);
+    ContentFont.save(widget.pageKey, v);
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.builder(context, _scale, _change);
+}

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../state/app_state.dart';
+import 'content_font.dart';
 import 'v119_ui.dart';
 
 /// v1173：世界状态账本查看弹层（公共组件——弧线页/分镜页共用，原analysis_page
@@ -64,7 +65,10 @@ void showStateLedger(
       maxChildSize: 0.92,
       minChildSize: 0.4,
       expand: false,
-      builder: (ctx, scrollCtrl) => Container(
+      // v1774：弹层字号A-/A+（TA 11:40；ContentFont 'ledger'键，与改编账本共用）
+      builder: (ctx, scrollCtrl) => SheetFontScale(
+        pageKey: 'ledger',
+        builder: (ctx2, fs, setFs) => Container(
         decoration: BoxDecoration(
           color: Theme.of(ctx).colorScheme.surface,
           borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
@@ -93,6 +97,8 @@ void showStateLedger(
                       ],
                     ),
                   ),
+                  ContentFontButtons(pageKey: 'ledger', scale: fs, onChanged: setFs),
+                  const SizedBox(width: 6),
                   MiniButton(
                     label: '复制',
                     onTap: () {
@@ -112,7 +118,8 @@ void showStateLedger(
             ),
             const Divider(height: 1),
             Expanded(
-              child: ListView.builder(
+              // v1774：正文区随A-/A+倍率缩放（头部按钮不缩放）
+              child: SheetFontScale.scaled(ctx2, fs, ListView.builder(
                 controller: scrollCtrl,
                 itemCount: ledger.length + sortedCats.length,
                 itemBuilder: (ctx, i) {
@@ -167,9 +174,10 @@ void showStateLedger(
                   }
                   return rows[i];
                 },
-              ),
+              )),
             ),
           ],
+        ),
         ),
       ),
     ),
