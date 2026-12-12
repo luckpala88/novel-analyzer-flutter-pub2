@@ -1382,11 +1382,12 @@ class _HomePageState extends State<HomePage>
   /// published_at排序（v1531实证：三版并发转存时release创建顺序与tag数值
   /// 脱钩，晚创建的v1530盖住v1531的"最新"标，APP端更新检查拿错版本）
   /// 返回null=两个仓库都失败；silent=true不写apiLog（启动静默检查用）
-  Future<({String repo, String token, int build})?> _queryBestRelease(
+  Future<({String repo, String token, int build, String notes})?> _queryBestRelease(
       {bool silent = false}) async {
     String? bestRepo;
     String? bestToken;
     int bestBuild = 0;
+    String bestNotes = ''; // v1776：最大版本release的说明（CI写入的更新内容）    
     for (final entry in _updateRepos.entries) {
       try {
         final resp = await http
@@ -1409,6 +1410,7 @@ class _HomePageState extends State<HomePage>
         // 读release列表里tag数值最大的（非draft），而非latest的published_at排序
         final arr = jsonDecode(resp.body) as List;
         int repoMax = 0;
+        String repoNotes = ''; // v1776：最大版本自身的说明        
         for (final item in arr) {
           if (item is! Map) continue;
           if (item['draft'] == true) continue; // 草稿不可下载，跳过
@@ -1416,11 +1418,16 @@ class _HomePageState extends State<HomePage>
           final match = RegExp(r'^v(\d+)$').firstMatch(tagName.trim());
           if (match == null) continue;
           final b = int.tryParse(match.group(1)!) ?? 0;
-          if (b > repoMax) repoMax = b;
+          if (b > repoMax) {
+            repoMax = b;
+            // v1776：记最大版本自身的说明（body字段此前一直没取）
+            repoNotes = (item['body'] as String? ?? '').trim();
+          }
         }
         if (!silent && mounted) AppState.instance.apiLog('${entry.key}: HTTP ${resp.statusCode} ${arr.length}条 最大v$repoMax');
         if (repoMax > bestBuild) {
           bestBuild = repoMax;
+          bestNotes = repoNotes;          
           bestRepo = entry.key;
           bestToken = entry.value;
         }
@@ -1430,7 +1437,14 @@ class _HomePageState extends State<HomePage>
       }
     }
     if (bestRepo == null || bestToken == null) return null;
-    return (repo: bestRepo, token: bestToken, build: bestBuild);
+    return (repo: bestRepo, token: bestToken, build: bestBuild, notes: bestNotes);
+  }
+
+  /// v1776：release说明纯文本化（去markdown粗体/反引号；占位文案与空=未附说明）
+  static String _cleanNotes(String raw) {
+    final t = raw.replaceAll('**', '').replaceAll('`', '').trim();
+    if (t.isEmpty || t == 'CI build via pub mirror') return '（本版本未附更新说明）';
+    return t;
   }
 
   void _checkUpdate() async {
@@ -1445,8 +1459,12 @@ class _HomePageState extends State<HomePage>
         context: context,
         builder: (ctx) => AlertDialog(
           title: const Text('发现新版本'),
-          content: Text(
-            '远程版本：v${best.build}\n当前版本：v$_appVersionStr\n来源：${best.repo}\n\n是否下载并安装更新？',
+          // v1776：更新弹窗带本版更新内容（release说明=CI从提交标题生成；占位/空=老版本没附）
+          content: SingleChildScrollView(
+            child: Text(
+              'v${best.build} 更新内容：\n${_cleanNotes(best.notes)}\n\n'
+              '远程版本：v${best.build}\n当前版本：v$_appVersionStr\n来源：${best.repo}\n\n是否下载并安装更新？',
+            ),
           ),
           actions: [
             TextButton(

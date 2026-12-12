@@ -74,13 +74,41 @@ jobs:
           echo "APK_OK=$APK_OK" >> "$GITHUB_ENV"
           echo "ZIP_OK=$ZIP_OK" >> "$GITHUB_ENV"
           ls -la /tmp/app.apk /tmp/win.zip 2>/dev/null || true
+      - name: Checkout tag for release notes
+        # v1776：发版说明=上一个版本提交到本tag之间的提交标题（每版一提交）。
+        # checkout失败（tag已被前次transfer清掉/同tag二次触发）不阻断转存，说明保持原样
+        continue-on-error: true
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag }}
+          fetch-depth: 0
+          path: notes-src
+      - name: Build release notes
+        continue-on-error: true
+        run: |
+          rm -f /tmp/notes.txt /tmp/subs.txt
+          if git -C notes-src rev-parse HEAD >/dev/null 2>&1; then
+            git -C notes-src log --format=%s HEAD > /tmp/subs.txt
+            # 上一个版本提交（vNNNN：开头）之后的所有提交标题=本版说明，去掉vNNNN：前缀
+            python3 -c "import re; subs=[l.strip() for l in open('/tmp/subs.txt',encoding='utf-8') if l.strip()]; idx=next((i for i,s in enumerate(subs) if i>0 and re.match(r'^v[0-9]+[a-z]?',s)),len(subs)); text='\n'.join(re.sub(r'^v[0-9]+[a-z]?[：:]\s*','',s) for s in subs[:idx])[:1500]; open('/tmp/notes.txt','w',encoding='utf-8').write(text); print('notes chars',len(text))"
+          fi
       - name: Upload to private release
         env:
           TOKEN: ${{ secrets.UPD_TOKEN }}
         run: |
+          # v1776：release说明=更新说明（/tmp/notes.txt，Checkout失败时回落占位文案）
+          NOTES_JSON=$(python3 -c "import json,os; print(json.dumps(open('/tmp/notes.txt',encoding='utf-8').read() if os.path.exists('/tmp/notes.txt') else 'CI build via pub mirror', ensure_ascii=False))")
           TAG="${{ env.TAG }}"
           REPO="luckpala88/novel-analyzer-flutter"
           REL_ID=$(curl -s -H "Authorization: token $TOKEN" "https://api.github.com/repos/$REPO/releases/tags/$TAG" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r.get('id','MISS'))")
+          # v1776：release已存在（重跑/同tag二次触发）且说明缺失或不同=补写说明（幂等：相同不动）
+          if [ "$REL_ID" != "MISS" ] && [ -f /tmp/notes.txt ]; then
+            CUR_BODY=$(curl -s -H "Authorization: token $TOKEN" "https://api.github.com/repos/$REPO/releases/tags/$TAG" | python3 -c "import json,sys; print(json.load(sys.stdin).get('body') or '')")
+            NEED=$(python3 -c "import json,sys; cur=json.loads(sys.argv[1]); new=open('/tmp/notes.txt',encoding='utf-8').read(); print('1' if new.strip() and cur.strip()!=new.strip() else '0')" "$NOTES_JSON")
+            if [ "$NEED" = "1" ]; then
+              curl -s -X PATCH -H "Authorization: token $TOKEN" -H "Content-Type: application/json" -d "{\"body\":$NOTES_JSON}" "https://api.github.com/repos/$REPO/releases/$REL_ID" -o /dev/null && echo "release说明已更新（$NEED）"
+            fi
+          fi
           if [ "$REL_ID" = "MISS" ] && [ "${{ env.APK_OK }}" != "1" ]; then
             # v785：APK缺失且release不存在=Android构建被取消/失败——禁止创建
             # 仅zip的release（APP内更新取最高release找APK，残缺包会卡死更新链）
@@ -93,7 +121,7 @@ jobs:
             curl -s -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
               -d "{\"ref\":\"refs/tags/$TAG\",\"sha\":\"$MAIN_SHA\"}" "https://api.github.com/repos/$REPO/git/refs" -o /dev/null
             REL_ID=$(curl -s -X POST -H "Authorization: token $TOKEN" -H "Content-Type: application/json" \
-              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"body\":\"CI build via pub mirror\",\"target_commitish\":\"main\"}" \
+              -d "{\"tag_name\":\"$TAG\",\"name\":\"$TAG\",\"body\":$NOTES_JSON,\"target_commitish\":\"main\"}" \
               "https://api.github.com/repos/$REPO/releases" | python3 -c "import json,sys; r=json.load(sys.stdin); print(r.get('id') or 'ERR:'+str(r.get('errors','')))")
           fi
           # v782：两资产独立转存，缺谁跳谁，互不阻断
