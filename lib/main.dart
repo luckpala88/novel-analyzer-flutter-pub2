@@ -37,7 +37,6 @@ void main() {
     systemNavigationBarColor: Colors.transparent,
     statusBarColor: Colors.transparent,
   ));
-  AppState.instance.initPerfProbe(); // v1773：慢帧探针（终端出🐢日志=卡顿定位）
   runApp(const NovelAnalyzerApp());
 }
 
