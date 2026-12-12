@@ -25,6 +25,7 @@ import '../widgets/api_config_panel.dart';
 import '../utils/v469_style.dart';
 import '../utils/prompt_preview.dart';
 import '../widgets/api_log_panel.dart';
+import '../widgets/ledger_dialog.dart';
 import '../widgets/v119_ui.dart';
 import '../widgets/content_font.dart';
 
@@ -444,6 +445,14 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                     ),
                   ),
                   const SizedBox(width: 4),
+                  // v1772：世界状态账本查看（TA 10:58：分镜页也应有账本键——与弧线页同一弹层同一数据）
+                  if (state.arcAnalyses.isNotEmpty) ...[
+                    MiniButton(
+                      label: '账本',
+                      onTap: () => showStateLedger(context, state),
+                    ),
+                    const SizedBox(width: 4),
+                  ],
                   // v288：生成内容字号（本页独立）
                   ContentFontButtons(
                     pageKey: 'scene',
