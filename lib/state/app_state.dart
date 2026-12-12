@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/scheduler.dart'; // v1773：慢帧探针FrameTiming
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/api_config.dart';
@@ -663,6 +664,40 @@ class AppState extends ChangeNotifier {
   static AppState instance = AppState();
 
   /// 公开日志入口：页面级日志（_addLog）也汇入全局终端，实现信息出口合一
+  // ===== v1773：慢帧探针（TA 12-12：卸载重装后切页/展开菜单变卡——排查用）=====
+  /// 只记总耗时>40ms的帧；同一3秒窗口内慢帧≥3帧才出一条终端日志（防刷屏、
+  /// 防日志自身引帧）。build=UI线程（Dart页面重建/布局/绘制），raster=渲染线程
+  /// （阴影/大图/引擎栅格化）——哪边大就往哪边查。
+  bool _perfOn = false;
+  int _slowN = 0;
+  double _perfBuildMs = 0, _perfRasterMs = 0, _perfWorstMs = 0;
+  DateTime _perfT0 = DateTime.now();
+  void initPerfProbe() {
+    if (_perfOn) return;
+    _perfOn = true;
+    SchedulerBinding.instance.addTimingsCallback((timings) {
+      for (final t in timings) {
+        final total = t.totalSpan.inMicroseconds / 1000;
+        if (total < 40) continue;
+        _slowN++;
+        _perfBuildMs += t.buildDuration.inMicroseconds / 1000;
+        _perfRasterMs += t.rasterDuration.inMicroseconds / 1000;
+        if (total > _perfWorstMs) _perfWorstMs = total;
+      }
+      if (_slowN < 3) return;
+      final now = DateTime.now();
+      final winSec = now.difference(_perfT0).inSeconds;
+      if (winSec < 3) return;
+      apiLog('🐢慢帧$_slowN帧/${winSec}s｜UI线程均${(_perfBuildMs / _slowN).toStringAsFixed(0)}ms'
+          '｜渲染线程均${(_perfRasterMs / _slowN).toStringAsFixed(0)}ms｜最长${_perfWorstMs.toStringAsFixed(0)}ms｜页=$currentTab');
+      _slowN = 0;
+      _perfBuildMs = 0;
+      _perfRasterMs = 0;
+      _perfWorstMs = 0;
+      _perfT0 = now;
+    });
+  }
+
   void apiLog(String msg) {
     final ts = DateTime.now();
     final tsStr =
