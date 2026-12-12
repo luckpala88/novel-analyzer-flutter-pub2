@@ -226,10 +226,13 @@ class ArcParts {
                       padding: const EdgeInsets.only(top: 3),
                       child: Text(
                         '🎯 三观与理想人格：${_asStr(m['values'])}',
-                        style: const TextStyle(
+                        // v1777：夜间改淡紫灰（TA 14:01：原7C3AED饱和紫在暖暗底上花眼）；白天不变
+                        style: TextStyle(
                           fontSize: 11.5,
                           height: 1.5,
-                          color: Color(0xFF7C3AED),
+                          color: V469Style.isNight
+                              ? const Color(0xFFB3A6D1)
+                              : const Color(0xFF7C3AED),
                         ),
                       ),
                     ),
