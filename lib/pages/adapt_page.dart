@@ -1323,22 +1323,24 @@ return true;
     final addNewCtrl = TextEditingController();
     final searchCtrl = TextEditingController();
     // v397：宽度吃满设备（insetPadding只留12边距）+字号A-/A++清空+内容自适应高度
-    double mapFont = 13.0;
+    // v1775：字号A-/A+改与账本弹层同款——倍率落盘（ContentFont 'map'键）+跟随系统字体大小
     showDialog(
       context: context,
       builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setDlg) => AlertDialog(
+        builder: (ctx, setDlg) => SheetFontScale(
+        pageKey: 'map',
+        builder: (c2, fsc, setFs) => AlertDialog(
           title: Row(
             children: [
               const Expanded(child: Text('名称映射表')),
               TextButton(
                 onPressed: () =>
-                    setDlg(() => mapFont = (mapFont - 1).clamp(10.0, 28.0)),
+                    setFs((((fsc - 0.1) * 10).round() / 10).clamp(ContentFont.min, ContentFont.max)),
                 child: const Text('A-'),
               ),
               TextButton(
                 onPressed: () =>
-                    setDlg(() => mapFont = (mapFont + 1).clamp(10.0, 28.0)),
+                    setFs((((fsc + 0.1) * 10).round() / 10).clamp(ContentFont.min, ContentFont.max)),
                 child: const Text('A+'),
               ),
               TextButton(
@@ -1382,7 +1384,7 @@ return true;
                   controller: reqCtrl,
                   minLines: 2,
                   maxLines: 4,
-                  style: TextStyle(fontSize: mapFont),
+                  style: TextStyle(fontSize: (13.0 * fsc)),
                   decoration: const InputDecoration(
                     isDense: true,
                     border: OutlineInputBorder(),
@@ -1397,7 +1399,7 @@ return true;
                     Expanded(
                       child: TextField(
                         controller: addOrigCtrl,
-                        style: TextStyle(fontSize: mapFont),
+                        style: TextStyle(fontSize: (13.0 * fsc)),
                         decoration: const InputDecoration(
                           isDense: true,
                           border: OutlineInputBorder(),
@@ -1412,7 +1414,7 @@ return true;
                     Expanded(
                       child: TextField(
                         controller: addNewCtrl,
-                        style: TextStyle(fontSize: mapFont),
+                        style: TextStyle(fontSize: (13.0 * fsc)),
                         decoration: const InputDecoration(
                           isDense: true,
                           border: OutlineInputBorder(),
@@ -1477,7 +1479,7 @@ return true;
                 // v406：搜索——实时列出匹配行（映射行含原名/新名/定位任一命中）
                 TextField(
                   controller: searchCtrl,
-                  style: TextStyle(fontSize: mapFont),
+                  style: TextStyle(fontSize: (13.0 * fsc)),
                   decoration: InputDecoration(
                     isDense: true,
                     border: const OutlineInputBorder(),
@@ -1535,7 +1537,7 @@ return true;
                                     for (final m in matches)
                                       Text(
                                         m.trim(),
-                                        style: TextStyle(fontSize: mapFont - 1),
+                                        style: TextStyle(fontSize: (13.0 * fsc) - 1),
                                       ),
                                   ],
                                 ),
@@ -1559,7 +1561,7 @@ return true;
                       // v397：自适应高度——内容几行撑几行，超高才滚动
                       minLines: 4,
                       maxLines: null,
-                      style: TextStyle(fontSize: mapFont),
+                      style: TextStyle(fontSize: (13.0 * fsc)),
                       decoration: const InputDecoration(
                         border: OutlineInputBorder(),
                         hintText: '空=未生成。改编时漏的原著词点下方添加或手填；点「AI重拟新名」只重拟右列，左列与手动行不动',
@@ -1605,6 +1607,7 @@ return true;
               child: const Text('保存'),
             ),
           ],
+        ),
         ),
       ),
     );
