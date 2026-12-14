@@ -506,6 +506,11 @@ Future<void> runGlobalSceneScan({
         state.sceneResumeOffset = 0;
         from = wTo + 1;
         winRetries = 0;
+        // v1785：单步开关——本步（步进N章）完成即暂停，再点批量续跑下一步（测试期省API）
+        if (state.sceneSingleStep) {
+          log('⏸ 单步模式：本步$wFrom-$wTo章已完成，暂停——再点「批量」继续下一步');
+          break;
+        }
       }
       {
         log(
@@ -1128,6 +1133,11 @@ Future<void> groupArcsFromScenes({
         state.saveGlobalScenes();
         state.refresh(); // v1526：进度落盘即刷新
         log('分组进度：$cursor/${gs.length}场景，共${arcs.length}弧线');
+        // v1785：单步开关——本批（步进N场景）分完即暂停，再点批量增量续跑（测试期省API）
+        if (state.groupSingleStep) {
+          log('⏸ 单步模式：本批已分组（累计$cursor/${gs.length}场景），暂停——再点「批量」继续下一批');
+          break;
+        }
       }
       groupCompleted = true;
       if (arcs.isNotEmpty && groupCompleted) {

@@ -345,6 +345,20 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                     style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                   ),
                   const SizedBox(width: 4),
+                  // v1785：单步开关——开=批量只跑一步（步进N章）即暂停（测试期省API调用）
+                  MiniButton(
+                    label: '单步',
+                    primary: state.sceneSingleStep,
+                    onTap: () {
+                      state.sceneSingleStep = !state.sceneSingleStep;
+                      state.saveGlobalScenes();
+                      setState(() {});
+                      _addLog(state.sceneSingleStep
+                          ? '单步模式已开：批量只扫一步（${state.sceneStepSize}章）即暂停'
+                          : '单步模式已关：批量连续扫到全书结束');
+                    },
+                  ),
+                  const SizedBox(width: 4),
                   PopupMenuButton<String>(
                     // v1553：收紧默认padding（默认h16把间距撑大）
                     padding: const EdgeInsets.symmetric(horizontal: 6),

@@ -400,6 +400,20 @@ class _ScanPageState extends State<ScanPage>
                     style: TextStyle(fontSize: 10, color: Colors.grey[600]),
                   ),
                   const SizedBox(width: 4),
+                  // v1785：单步开关——开=批量只分一批（步进N场景）即暂停（测试期省API调用）
+                  MiniButton(
+                    label: '单步',
+                    primary: state.groupSingleStep,
+                    onTap: () {
+                      state.groupSingleStep = !state.groupSingleStep;
+                      state.saveGlobalScenes();
+                      setState(() {});
+                      _addLog(state.groupSingleStep
+                          ? '单步模式已开：批量只分一批（${state.groupBatchSize}场景）即暂停'
+                          : '单步模式已关：批量连续分完全部场景');
+                    },
+                  ),
+                  const SizedBox(width: 4),
                   PopupMenuButton<String>(
                     // v1553：收紧默认padding
                     padding: const EdgeInsets.symmetric(horizontal: 6),

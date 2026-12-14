@@ -143,6 +143,7 @@ class AppState extends ChangeNotifier {
   int sceneResumeOffset = 0;
   int globalGroupedUpTo = 0; // v439：已分组场景数（弧线分组断点，增量生成锚点）
   int sceneStepSize = 4; // v455：场景扫描步进（每批章数，默认4）
+  bool sceneSingleStep = false; // v1785：场景扫描单步开关——开=批量只跑一步（步进N章）即暂停
   // v461：全局场景/分组busy——单一事实源（此前各页State字段+闭包翻转，
   // 多重翻转/漏翻转导致终止后卡true进度条走、生成时无动画等连环状态错乱）
   bool sceneStreamBusy = false;
@@ -153,6 +154,7 @@ class AppState extends ChangeNotifier {
   // 分组跑起来场景页进度条也跟着走，分不清哪个页在工作；各页进度条只响本页任务
   bool groupingBusy = false;
   int groupBatchSize = 30; // v441：弧线分组步进（每批场景数）
+  bool groupSingleStep = false; // v1785：弧线分组单步开关——开=批量只分一批（步进N场景）即暂停
   int scanStepSize = 4; // v346：默认步进4（v345实测步进2太慢；B首句语义下步进与切点精度解耦）
   // v345：字数步进移除——大章书自动退化单章无意义，章数模式足够（用户裁决）
   bool isScanning = false;
@@ -2112,6 +2114,8 @@ class AppState extends ChangeNotifier {
         'grouped_up_to': globalGroupedUpTo,
         'scene_step': sceneStepSize,
         'group_batch': groupBatchSize,
+        'scene_single_step': sceneSingleStep, // v1785
+        'group_single_step': groupSingleStep,
         'scenes': globalScenes.map((e) => e.toJson()).toList(),
       }),
     );
@@ -2137,6 +2141,8 @@ class AppState extends ChangeNotifier {
       globalGroupedUpTo = (data['grouped_up_to'] as num?)?.toInt() ?? 0;
       sceneStepSize = (data['scene_step'] as num?)?.toInt() ?? 4;
       groupBatchSize = (data['group_batch'] as num?)?.toInt() ?? 30;
+      sceneSingleStep = data['scene_single_step'] == true; // v1785
+      groupSingleStep = data['group_single_step'] == true;
       globalScenes = (data['scenes'] as List? ?? [])
           .map((e) => Scene.fromJson(e as Map<String, dynamic>))
           .toList();
