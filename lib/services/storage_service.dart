@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:isolate';
 import 'dart:convert';
 
 import 'package:meta/meta.dart';
@@ -473,7 +474,12 @@ class StorageService {
       return dir
           .listSync()
           .whereType<Directory>()
-          .map((d) => d.uri.pathSegments.last)
+          // v1784：目录uri带尾斜杠→pathSegments.last是空串（Linux/Android实证），
+          // 旧写法listBooks()恒为空=目录里有书但发现不了（书目列表只靠prefs兜底）
+          .map((d) => d.path
+              .split(RegExp(r'[/\\]'))
+              .where((s) => s.isNotEmpty)
+              .last)
           .toList();
     } catch (e) {
       return [];
@@ -524,6 +530,45 @@ class StorageService {
     makeDir('books/$bookId');
     makeDir('books/$bookId/writings');
     return true;
+  }
+
+  /// v1784：复制书目目录（递归拷贝全部文件与子目录）——"复制书目并重命名"用。
+  /// 整目录拷贝在Isolate里跑（大书章节+创作文件多，主线程同步拷会卡UI）。
+  /// 返回false=源目录不存在/目标已存在/拷贝过程出错
+  Future<bool> copyBook(String from, String to) async {
+    final base = _baseDir?.path;
+    if (base == null) return false;
+    final srcPath = '$base/books/$from';
+    final dstPath = '$base/books/$to';
+    try {
+      return await Isolate.run(() {
+        final src = Directory(srcPath);
+        final dst = Directory(dstPath);
+        if (!src.existsSync() || dst.existsSync()) return false;
+        _copyDirSync(src, dst);
+        return true;
+      });
+    } catch (e) {
+      lastWriteError = e.toString();
+      errorLog?.call('❌ 复制书目失败 $from → $to：$e');
+      return false;
+    }
+  }
+
+  static void _copyDirSync(Directory src, Directory dst) {
+    dst.createSync(recursive: true);
+    for (final e in src.listSync()) {
+      // 目录path带尾分隔符，先剥掉再取末段名
+      final p = e.path.endsWith('/') || e.path.endsWith('\\')
+          ? e.path.substring(0, e.path.length - 1)
+          : e.path;
+      final name = p.split(RegExp(r'[/\\]')).last;
+      if (e is File) {
+        e.copySync('${dst.path}${Platform.pathSeparator}$name');
+      } else if (e is Directory) {
+        _copyDirSync(e, Directory('${dst.path}${Platform.pathSeparator}$name'));
+      }
+    }
   }
 
   /// 切换书目

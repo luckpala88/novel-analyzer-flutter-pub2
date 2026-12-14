@@ -391,14 +391,30 @@ class _HomePageState extends State<HomePage>
                               ],
                             ],
                           ),
-                          trailing: IconButton(
-                            icon: Icon(
-                              Icons.delete_outline,
-                              size: 20,
-                              color: Colors.red.shade400,
-                            ),
-                            tooltip: '删除书目',
-                            onPressed: () => _confirmDeleteBook(ctx, state, b),
+                          // v1784：复制书目键（整书拷贝为新书名，原书保留）+删除键
+                          trailing: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              IconButton(
+                                icon: Icon(
+                                  Icons.file_copy_outlined,
+                                  size: 20,
+                                  color: Colors.blue.shade600,
+                                ),
+                                tooltip: '复制书目并重命名',
+                                onPressed: () =>
+                                    _showCopyBookDialog(state, b),
+                              ),
+                              IconButton(
+                                icon: Icon(
+                                  Icons.delete_outline,
+                                  size: 20,
+                                  color: Colors.red.shade400,
+                                ),
+                                tooltip: '删除书目',
+                                onPressed: () => _confirmDeleteBook(ctx, state, b),
+                              ),
+                            ],
                           ),
                           onTap: () async {
                             final ok = await state.selectBook(b);
@@ -459,6 +475,59 @@ class _HomePageState extends State<HomePage>
         AppState.instance.apiLog('当前书有任务运行中，不能删除');;
       }
     });
+  }
+
+  /// v1784：复制书目并重命名——弹窗输入新书名（默认「原名-副本」），整书拷贝后登记为新书目
+  void _showCopyBookDialog(AppState state, String source) {
+    final controller = TextEditingController(text: '$source-副本');
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('复制书目并重命名'),
+        content: TextField(
+          controller: controller,
+          decoration: InputDecoration(
+            labelText: '新书名（复制自「$source」）',
+            helperText: '整书拷贝为新书目，原书保留不变；当前书不切换。',
+            helperMaxLines: 3,
+            border: const OutlineInputBorder(),
+          ),
+          autofocus: true,
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('取消'),
+          ),
+          FilledButton(
+            onPressed: () async {
+              final name = controller.text.trim();
+              if (name.isEmpty) return;
+              // 同创建书目：特殊字符会被Android存储层静默拒绝
+              final badChars = RegExp(r'''[!！:：?？*|<>/"']''');
+              if (badChars.hasMatch(name) || name == source) {
+                if (ctx.mounted) Navigator.pop(ctx);
+                if (mounted) {
+                  AppState.instance.apiLog(name == source
+                      ? '新书名不能与原书名相同'
+                      : '书名不能含 ! ！ : ： ? ？ * 等特殊字符——存储系统会静默拒绝写入。请去掉特殊字符');
+                }
+                return;
+              }
+              final dup = state.bookList.contains(name);
+              final ok = !dup && await state.copyBook(source, name);
+              if (ctx.mounted) Navigator.pop(ctx);
+              if (!ok && mounted) {
+                AppState.instance.apiLog(dup
+                    ? '书目「$name」已存在，换一个名字'
+                    : '复制失败：源书有任务运行中，或存储写入异常（看终端日志）');
+              }
+            },
+            child: const Text('复制'),
+          ),
+        ],
+      ),
+    );
   }
 
   void _showCreateBookDialog(AppState state) {

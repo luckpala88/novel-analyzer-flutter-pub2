@@ -1007,6 +1007,28 @@ class AppState extends ChangeNotifier {
     return true;
   }
 
+  /// v1784：复制书目并重命名——整目录拷贝后以新书名登记（原书保留，当前书不切换）。
+  /// 返回false=拒绝（名称非法/已存在/源书有任务正在写入/拷贝失败）
+  Future<bool> copyBook(String from, String newName) async {
+    newName = newName.trim();
+    if (from.isEmpty || newName.isEmpty || newName == from) return false;
+    if (bookList.contains(newName)) return false;
+    // 源书有任务在写=可能拷到半截文件，拒绝
+    if (from == currentBook &&
+        (generationCount > 0 || apiTimerRunning.value)) {
+      return false;
+    }
+    final ok = await storage.copyBook(from, newName);
+    if (!ok) return false;
+    bookList.add(newName);
+    _persistBookList();
+    _syncBookListPrefs();
+    _touchBookLastOpened(newName); // 不await，排到书目列表前面
+    apiLog('📚 已复制书目「$from」→「$newName」（原书保留，未切换）');
+    notifyListeners();
+    return true;
+  }
+
   /// 删除当前书目
   /// 删除书目（任意书可删；删的是当前书才切到剩余第一本）
   /// 返回false=拒绝（当前书有任务运行中）
