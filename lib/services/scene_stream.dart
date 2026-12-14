@@ -725,7 +725,8 @@ Future<void> groupArcsFromScenes({
         // v1181：平铺完好性（首弧=1+连续不交叉）与断点数字分开判——弧线平铺
         // 是分组成果本体，断点只是账面数字（重导章节/旧bug会让数字过期）。
         // 数字坏了修正数字继续跑，不再级联清空48条弧线（用户实测惨案）
-        var flat = oldArcs.first.sceneFrom == 1;
+        // v1786：减掉末弧后可能一条不剩（单步模式首步中断→续跑实测）——空列表按全新分组走
+        var flat = oldArcs.isEmpty || oldArcs.first.sceneFrom == 1;
         var expect = 1;
         if (flat) {
           for (final a in oldArcs) {
@@ -736,7 +737,7 @@ Future<void> groupArcsFromScenes({
             expect = a.sceneTo + 1;
           }
         }
-        final lastTo = oldArcs.last.sceneTo;
+        final lastTo = oldArcs.isEmpty ? 0 : oldArcs.last.sceneTo;
         if (!flat || lastTo > gs.length) {
           state.clearArcCascade();
           log('⛔ 弧线平铺断裂（首弧起点/连续性/越界检查失败）——已级联清空旧弧线/分镜/拆解/正文切片，本次从场景1重新分组');
@@ -750,7 +751,7 @@ Future<void> groupArcsFromScenes({
           }
         arcs.addAll(state.arcScan!.arcs);
         arcNum = arcs.length;
-        cursor = arcs.last.sceneTo.clamp(0, gs.length);
+        cursor = arcs.isEmpty ? 0 : arcs.last.sceneTo.clamp(0, gs.length);
         // v532（用户裁决）：末条未闭合弧线直接抛弃重做——不完整成果不留尾巴，
         // 回退到它的起始场景整条重新分组（丢弃其场景分析与零件）
         Arc? dropped;
