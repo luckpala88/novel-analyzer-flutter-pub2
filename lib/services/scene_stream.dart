@@ -992,16 +992,19 @@ Future<void> groupArcsFromScenes({
           final eCh = seg.last.endChapter;
           final arc = Arc(
             number: arcNum,
-            title: TextCleaner.sanitizeSensitive(
-                m['title']?.toString() ?? '弧线$arcNum'), // v1328词面净化
+            // v1799：标点归一（v1792场景扫描经验移植——中文间半角标点归全角）
+            title: TextCleaner.normalizeCjkPunctuation(
+              TextCleaner.sanitizeSensitive(
+                  m['title']?.toString() ?? '弧线$arcNum')),
             chapterRange: '第$sCh-$eCh章',
             startChapter: sCh,
             endChapter: eCh,
             sceneFrom: from2 + 1,
             sceneTo: to2 + 1,
             status: m['status']?.toString() ?? 'complete',
-            summary: TextCleaner.sanitizeSensitive(
-                m['summary']?.toString() ?? ''), // v1328词面净化
+            summary: TextCleaner.normalizeCjkPunctuation(
+              TextCleaner.sanitizeSensitive(
+                  m['summary']?.toString() ?? '')),
             focusCharacter: m['focus']?.toString() ?? '',
             closeType: m['close_type']?.toString() ?? 'pseudo',
             boundaryAnchor: '',
@@ -1888,7 +1891,8 @@ Future<bool> extractArcParts({
   // v1249：arc_choreo/scene_choreos不再落库（目的层废除）
   analysis.metadata = {
     ...?analysis.metadata,
-    'arc_summary_detailed': newSummary,
+    'arc_summary_detailed':
+        TextCleaner.normalizeCjkPunctuation(newSummary), // v1799标点归一
     'characters': merged['characters'],
     'conflicts': merged['conflicts'],
     'foreshadowing': merged['foreshadowing'],
