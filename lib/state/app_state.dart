@@ -3411,8 +3411,6 @@ class AppState extends ChangeNotifier {
       if (reuse == null) {
         return; // 用户取消（点外部关闭弹窗）
       }
-      // v1795：选「新建记录」(false)不再return——落到下方newChatSession新建会话
-      //（v1752引入的bug：新建键与取消同走return，TA朋友实测"到不了新建聊天页面"）
       if (reuse == true) {
         id = c.id;
         // 记录挪到列表首位并激活（与新会话同待遇）
@@ -3420,6 +3418,10 @@ class AppState extends ChangeNotifier {
         chatSessions.insert(0, c);
         chatActiveId = id;
         saveChatSessions();
+      } else {
+        // v1796：选「新建记录」(false)必须真正新建会话——v1795只删了return但
+        // 没补newChatSession，id留空串=后面循环匹配不到任何会话，照样到不了新建页
+        id = newChatSession();
       }
     } else if (candidates.isNotEmpty) {
       // 无dialogContext（防御）：直接复用最近记录
