@@ -47,7 +47,10 @@ class _SceneCardItemState extends State<SceneCardItem> {
 
   // v1674：场景主题行提取——收起态卡片直接显示主题内容（弧线卡式副标题）
   String get _themeLine {
-    final m = RegExp('【场景主题】([^\\n]*)')
+    // v1800：捕获止于换行或下一个【——单行摘要时旧式[^
+]*会把后三字段
+    // 全抓进折叠副标题（整段橙红跑出来，平板14:09实测实证）
+    final m = RegExp('【场景主题】([^\\n【]*)')
         .firstMatch(widget.scene.summary);
     return (m?.group(1) ?? '').trim();
   }
