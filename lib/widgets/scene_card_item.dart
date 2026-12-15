@@ -253,12 +253,14 @@ class _SceneCardItemState extends State<SceneCardItem> {
               // 复制「场景N 名称」+概述全文
               GestureDetector(
                 onTap: () async {
-                  final txt = '场景${index + 1} ${scene.name}\n${scene.summary.trim()}';
+                  // v1797：index本身就是1-based显示序号（标题行'场景$index'同源）——
+                  // 复制键误加1（TA 12:50实测：场景1复制显示"场景2"）
+                  final txt = '场景$index ${scene.name}\n${scene.summary.trim()}';
                   await Clipboard.setData(ClipboardData(text: txt));
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       SnackBar(
-                        content: Text('已复制场景${index + 1}的名称与概述'),
+                        content: Text('已复制场景$index的名称与概述'),
                         duration: const Duration(seconds: 1),
                       ),
                     );
