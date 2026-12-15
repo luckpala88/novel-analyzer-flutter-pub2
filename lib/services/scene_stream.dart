@@ -389,9 +389,13 @@ Future<void> runGlobalSceneScan({
         // 情节自己用回敏感词，弧线分组拼prompt被提交门禁拦）。end_text不动
         // （它是原文逐字摘抄，净化会破坏切片定位）
         for (final sc in winScenes) {
-          sc.name = TextCleaner.sanitizeSensitive(sc.name);
-          sc.summary = TextCleaner.sanitizeSensitive(sc.summary);
-          sc.changes = TextCleaner.sanitizeSensitive(sc.changes);
+          // v1792：中文间半角标点归一全角（见TextCleaner.normalizeCjkPunctuation）
+          sc.name = TextCleaner.normalizeCjkPunctuation(
+              TextCleaner.sanitizeSensitive(sc.name));
+          sc.summary = TextCleaner.normalizeCjkPunctuation(
+              TextCleaner.sanitizeSensitive(sc.summary));
+          sc.changes = TextCleaner.normalizeCjkPunctuation(
+              TextCleaner.sanitizeSensitive(sc.changes));
         }
 
         // end_text 链式切片（v320机制，对窗口文本）——失败补定位2次→⛔停机

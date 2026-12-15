@@ -13,6 +13,18 @@ class TextCleaner {
     unicode: true,
   );
 
+  /// v1792：中文之间的半角标点归一为全角（,/:/;/!/?）——AI（neon实测）把概述写成
+  /// 「新店开张遇上门行骗,明知是局」半角逗号，违反prompt形态令；只换两侧都是中文/中文标点的
+  /// 半角符号，数字/英文/URL里的不动
+  static final RegExp _cjkHalf = RegExp(
+    r'(?<=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef「」『』【】“”‘’—])[,:;!?](?=[\u4e00-\u9fff\u3000-\u303f\uff00-\uffef「」『』【】“”‘’])',
+  );
+  static String normalizeCjkPunctuation(String text) {
+    if (text.isEmpty) return text;
+    const map = {',': '，', ':': '：', ';': '；', '!': '！', '?': '？'};
+    return text.replaceAllMapped(_cjkHalf, (m) => map[m[0]]!);
+  }
+
   /// 清洗整段文本：逐行剥行首装饰符号（emoji是AI生成时自己加的，prompt从未教过）
   /// 用于：世界书content入库/发送AI/ST导出、创作正文入库——AI侧和导出侧零emoji负担，
   /// 浏览层图标由渲染时（contentSpans/折叠头）另行添加
