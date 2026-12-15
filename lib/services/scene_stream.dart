@@ -488,13 +488,14 @@ Future<void> runGlobalSceneScan({
             }
             sc.continuation = false;
             sc.globalIndex = state.globalScenes.length;
-            // v1676：AI漂移兜底——summary首行缺【场景主题】时用name前置补
-            // （v1675后name=主题式浓缩标题天然可当主题；防长输出漂移丢首行，
-            // 场景卡收起态主题行/世界书直写全消费端统一生效）
+            // v1676：AI漂移兜底——summary首行缺【命题】时用name前置补
+            // （v1675后name=主题式浓缩标题天然可当命题；防长输出漂移丢首行，
+            // v1803五字段首行=命题，【看点】开头也放行=AI漏命题但写了看点）
             if (sc.summary.isNotEmpty &&
-                !sc.summary.trimLeft().startsWith('【场景主题】')) {
+                !sc.summary.trimLeft().startsWith('【命题】') &&
+                !sc.summary.trimLeft().startsWith('【看点】')) {
               sc.summary =
-                  '【场景主题】${sc.name}\n${sc.summary.trimLeft()}';
+                  '【命题】${sc.name}\n${sc.summary.trimLeft()}';
             }
             state.globalScenes.add(sc);
           }

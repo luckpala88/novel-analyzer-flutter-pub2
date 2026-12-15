@@ -40,7 +40,7 @@ class _SceneCardItemState extends State<SceneCardItem> {
   /// v1798（TA 13:27）：场景卡字段标签缩短显示——【场景主题】【诉求】【场景基调】
   /// 【情节概述】→【主题】【动机】【基调】【情节】；仅卡面显示层，prompt/解析/复制不动
   static String _shortFieldLabels(String s) => s
-      .replaceAll('【场景主题】', '【主题】')
+      .replaceAll('【场景主题】', '【看点】') // v1803：存量场景主题→看点
       .replaceAll('【诉求】', '【动机】')
       .replaceAll('【场景基调】', '【基调】')
       .replaceAll('【情节概述】', '【情节】');
@@ -49,8 +49,9 @@ class _SceneCardItemState extends State<SceneCardItem> {
   String get _themeLine {
     // v1800：捕获止于换行或下一个【——单行摘要时旧式"抓到换行为止"会把
     // 后三字段全抓进折叠副标题（整段橙红跑出来，平板14:09实测实证）
-    final m = RegExp('【场景主题】([^\\n【]*)')
-        .firstMatch(widget.scene.summary);
+    // v1803：折叠副标题改显【看点】（命题太抽象不带梗），存量回落【场景主题】
+    final m = RegExp('【看点】([^\\n【]*)').firstMatch(widget.scene.summary) ??
+        RegExp('【场景主题】([^\\n【]*)').firstMatch(widget.scene.summary);
     return (m?.group(1) ?? '').trim();
   }
   // v1028同款：内容Key+实测高度——收起时"滚动位置-内容高度"精确回位
