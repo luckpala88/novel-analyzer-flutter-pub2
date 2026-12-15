@@ -1873,13 +1873,15 @@ Future<bool> extractArcParts({
   // if (newSummary.isNotEmpty) analysis.arcSummary = newSummary;
   // analysis.arcSummary = arc.summary;
   var newSummary = merged['arc_summary']?.toString() ?? '';
-  // v1676：AI漂移兜底——arc_summary首行缺【弧线主题】时用arc.title前置补
+  // v1676：AI漂移兜底——arc_summary首行缺【弧线命题】时用arc.title前置补
   // （title=分组产出的功能名主题天然是题目浓缩；AI长输出偶发丢首行=JSON示例
-  // 弱形态漂移，写入层统一兜底全消费端生效——弧线页/分镜页/导出/世界书）
+  // 弱形态漂移，写入层统一兜底全消费端生效——弧线页/分镜页/导出/世界书；
+  // v1805改名弧线命题，【弧线主题】=v1805前存量放行防重复补行）
   if (newSummary.isNotEmpty &&
+      !newSummary.trimLeft().startsWith('【弧线命题】') &&
       !newSummary.trimLeft().startsWith('【弧线主题】')) {
-    newSummary = '【弧线主题】${arc.title}\n${newSummary.trimLeft()}';
-    log('ℹ 弧线${arc.number}概述缺首行主题——已用弧线标题兜底补【弧线主题】');
+    newSummary = '【弧线命题】${arc.title}\n${newSummary.trimLeft()}';
+    log('ℹ 弧线${arc.number}概述缺首行命题——已用弧线标题兜底补【弧线命题】');
   }
   if (newSummary.isNotEmpty) {
     log('✓ 弧线${arc.number}详细概述已生成（分镜页展示，弧线页保留分组概述）');

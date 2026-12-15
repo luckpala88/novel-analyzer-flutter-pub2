@@ -1265,7 +1265,8 @@ class AppState extends ChangeNotifier {
     }
 
     // v1676：存量弧线概述补主题行——AI长输出漂移丢【弧线主题】首行（用户实测
-    // 弧线1/2六维演进在但缺首行），加载时用arc.title（功能名主题）幂等补齐
+    // 弧线1/2六维演进在但缺首行），加载时用arc.title（功能名主题）幂等补齐；
+    // v1805改标签为【弧线命题】（存量【弧线主题】放行防重复补行）
     if (arcScan != null && arcAnalyses.isNotEmpty) {
       var patched = 0;
       for (final a in arcScan!.arcs) {
@@ -1273,16 +1274,18 @@ class AppState extends ChangeNotifier {
             ?.metadata?['arc_summary_detailed']
             ?.toString();
         final t = d?.trimLeft() ?? '';
-        if (t.isNotEmpty && !t.startsWith('【弧线主题】')) {
+        if (t.isNotEmpty &&
+            !t.startsWith('【弧线命题】') &&
+            !t.startsWith('【弧线主题】')) {
           arcAnalyses[a.number.toString()]!.metadata![
                   'arc_summary_detailed'] =
-              '【弧线主题】${a.title}\n$t';
+              '【弧线命题】${a.title}\n$t';
           patched++;
         }
       }
       if (patched > 0) {
         saveArcAnalyses();
-        apiLog('↻ v1676：$patched条弧线概述已补【弧线主题】首行（用弧线标题兜底）');
+        apiLog('↻ v1676：$patched条弧线概述已补【弧线命题】首行（用弧线标题兜底）');
       }
     }
 
@@ -3353,7 +3356,7 @@ class AppState extends ChangeNotifier {
       final arcTheme = PromptBuilder.themeOf(detailed.isNotEmpty
           ? detailed
           : (an?.arcSummary.isNotEmpty == true ? an!.arcSummary : arc?.summary ?? ''));
-      buf.writeln('【原著弧线主题（命题）】${arcTheme.isNotEmpty ? arcTheme : '${arc?.title ?? ''}（弧线标题即命题缩写）'}');
+      buf.writeln('【原著弧线命题】${arcTheme.isNotEmpty ? arcTheme : '${arc?.title ?? ''}（弧线标题即命题缩写）'}');
       if (detailed.isNotEmpty && detailed != arc?.summary) {
         buf.writeln('【原著弧线概述（详细版）】$detailed');
       }
