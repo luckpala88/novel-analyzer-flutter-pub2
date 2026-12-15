@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'v119_ui.dart';
 
 import '../models/scene.dart';
@@ -248,6 +249,38 @@ class _SceneCardItemState extends State<SceneCardItem> {
                     fontSize: 10, color: V469Style.textMuted),
               ),
               const Spacer(),
+              // v1793：复制键（TA 10:50：方便把扫描内容复制出去）——放在切片键左边，
+              // 复制「场景N 名称」+概述全文
+              GestureDetector(
+                onTap: () async {
+                  final txt = '场景${index + 1} ${scene.name}\n${scene.summary.trim()}';
+                  await Clipboard.setData(ClipboardData(text: txt));
+                  if (context.mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text('已复制场景${index + 1}的名称与概述'),
+                        duration: const Duration(seconds: 1),
+                      ),
+                    );
+                  }
+                },
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2563EB).withOpacity(0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: const Text(
+                    '复制',
+                    style: TextStyle(
+                      fontSize: 9,
+                      color: Color(0xFF2563EB),
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 4),
               // v1722：切片胶囊+分镜徽章挪到底部行（标题行腾宽）；分镜数字号9缩小
               if (onView != null)
                 GestureDetector(
