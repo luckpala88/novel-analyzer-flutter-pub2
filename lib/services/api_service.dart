@@ -42,6 +42,12 @@ String _httpErrorMessage(int statusCode, String errShort, String requestBody) {
         '②该弧线章节太多，去弧线页重扫让弧线更短后再划分 '
         '③或换到限制更大的API提供商。原始错误：$errShort';
   }
+  if (statusCode == 404 && errShort.contains('not found')) {
+    // v1790：上游"Requested entity was not found"=模型名在谷歌侧不存在（TA 08:30实测
+    // pg-gemini-4-argon凌晨可用早上消失，同key的hydrogen正常）——不是网络/密钥问题，重试无用
+    return 'HTTP 404 模型不存在（上游找不到这个模型名——该模型已下线或改名，也可能是模型名写错）——'
+        '不是网络或密钥问题，重试无用：点⚙API重新拉取模型列表，换一个列表里存在的模型。原始错误：$errShort';
+  }
   if (statusCode >= 520 && statusCode <= 527) {
     return 'HTTP $statusCode 中转CDN错误（520/522/524/525/527同族：中转站Cloudflare把Gemini思考期>100s的连接掐断，或中转上游拥堵）——'
         '请求未消耗生成结果，点"继续扫描"即可原段重试。'
