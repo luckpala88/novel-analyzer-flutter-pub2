@@ -37,6 +37,14 @@ class SceneCardItem extends StatefulWidget {
 class _SceneCardItemState extends State<SceneCardItem> {
   // v1673：概述折叠态——默认收起（卡多浏览清爽），点场景名行toggle
   bool _sumOpen = false;
+  /// v1798（TA 13:27）：场景卡字段标签缩短显示——【场景主题】【诉求】【场景基调】
+  /// 【情节概述】→【主题】【动机】【基调】【情节】；仅卡面显示层，prompt/解析/复制不动
+  static String _shortFieldLabels(String s) => s
+      .replaceAll('【场景主题】', '【主题】')
+      .replaceAll('【诉求】', '【动机】')
+      .replaceAll('【场景基调】', '【基调】')
+      .replaceAll('【情节概述】', '【情节】');
+
   // v1674：场景主题行提取——收起态卡片直接显示主题内容（弧线卡式副标题）
   String get _themeLine {
     final m = RegExp('【场景主题】([^\\n]*)')
@@ -192,7 +200,8 @@ class _SceneCardItemState extends State<SceneCardItem> {
             ),
             const SizedBox(height: 2),
             FieldColoredText(
-              text: scene.summary,
+              // v1798（TA 13:27）：卡面字段标签缩短省宽——只改显示，数据/复制/解析仍全名
+              text: _shortFieldLabels(scene.summary),
               fontSize: 11.5,
               height: 1.5,
               baseColor: V469Style.textSec,
