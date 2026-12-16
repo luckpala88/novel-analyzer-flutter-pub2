@@ -4,7 +4,7 @@ import '../utils/chinese_number.dart';
 /// 叙事分镜模型
 class Shot {
   String field; // v1313：字段标注→v1700拍名（易读短句）→v1701拍类括号（beatClass渲染随拍名）
-  String beatClass; // v1701：拍类粗分类（铺垫/意外/对策/结果，复合如"意外+对策"，其他）——抽象学习层，改编保功能信号
+  String beatClass; // v1701四分法→v1813五分法：铺垫/事端/异常/对策/结果+复合+其他
   String theme; // v1670：分镜主题（命题作文式题目——本镜"写什么"的抽象写作母题，去专名可复用）
   String focus; // 聚焦点（内容层：原著具体内容；旧版分镜语义，新拆解为空）
   String shotType; // 镜头类型: 特写/近景/中景/远景/全景
@@ -124,7 +124,7 @@ class Scene {
   String endText; // v320：本场景结束处分界原句（该句含之前归本场景）
   int globalIndex; // v431：全局场景流序号（全书唯一，弧线分组引用；-1=弧线内局部场景）
   String changes; // v473：本场景关键变化/得失（供弧线概述与closure提炼）
-  String arcBeatClass; // v1703：场景拍类（弧线零件提取AI标——场景=弧线的大拍子，四分法铺垫/意外/对策/结果复合+其他）
+  String arcBeatClass; // v1703场景拍类（v1813五分法）
   String choreo; // v878：交手回合（v1218原"编排"）——分镜级=入口出口/推进关系/详略取舍；v1205内容=逐回合交手记录（世界初设/期望/言行/手段/意外反应/升级）
 
   bool continuation; // v437：跨窗口续写标记——与全局流最后场景合并，不持久化
