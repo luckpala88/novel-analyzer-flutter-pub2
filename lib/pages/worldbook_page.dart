@@ -536,7 +536,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         // 全部掉进分镜折叠区（用户实测截图实锤）
         final sceneFieldRe = RegExp(
           // v1695：场景三字段（情节概述）+旧六/九字段名兼容（存量未迁移数据）
-          r'^[^\u4e00-\u9fa5\n]*【(场景主题|异常|开场|场景基调|情节概述|目标动机|情节思路|外在期望|深层动机|压力阶梯|隐藏信息|B故事补偿|推进驱动|内容概述)】',
+          r'^[^\u4e00-\u9fa5\n]*【(命题|看点|诉求|场景主题|弧线命题|弧线主题|异常|开场|场景基调|情节概述|目标动机|情节思路|外在期望|深层动机|压力阶梯|隐藏信息|B故事补偿|推进驱动|内容概述)】',
         );
         if (overviewRe.hasMatch(t) && scenes.last['inTail'] != true) {
           (scenes.last['overviewLines'] as List<String>).add(t.trim());

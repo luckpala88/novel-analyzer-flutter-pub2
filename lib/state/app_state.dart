@@ -3326,7 +3326,7 @@ class AppState extends ChangeNotifier {
         buf.writeln('【场景名】${sc.name}${sc.arcBeatClass.isNotEmpty ? '（拍类：${sc.arcBeatClass}）' : ''}'); // v1742
         if (sc.summary.isNotEmpty) buf.writeln('【原著场景概述】${sc.summary}');
         final scTheme = PromptBuilder.themeOf(sc.summary); // v1736
-        if (scTheme.isNotEmpty) buf.writeln('【原著场景主题（命题）】$scTheme');
+        if (scTheme.isNotEmpty) buf.writeln('【原著场景命题】$scTheme');
         if (sc.text.isNotEmpty) {
           final t = sc.text.length > 600 ? '${sc.text.substring(0, 600)}…' : sc.text;
           buf.writeln('【原著切片（前600字）】\n$t');
@@ -3335,7 +3335,7 @@ class AppState extends ChangeNotifier {
       final cur = wb?.sceneRequirements['${arcKey}_$sceneIdx'] ?? '';
       if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编设定】\n$cur');
       buf.writeln(
-          '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著主题是命题，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
+          '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著命题是题目，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
       );
       buf.writeln(
           '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey、scene=${sceneIdx + 1}）拿原著全貌、上层已改编数据（弧线改编+本场景改编块）和当前要求（v1746：与改编生成侧同一份输入），再与作者多轮讨论，把本场景的改编设定聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
@@ -3362,7 +3362,7 @@ class AppState extends ChangeNotifier {
       }
       final scList = arcAnalyses[arcKey]?.scenes ?? const [];
       if (scList.isNotEmpty) {
-        buf.writeln('【弧线内各场景主题（命题，按顺序；括号=场景拍类：场景是弧线的大拍子）】');
+        buf.writeln('【弧线内各场景命题（按顺序；括号=场景拍类：场景是弧线的大拍子）】');
         for (var i = 0; i < scList.length; i++) {
           final t = PromptBuilder.themeOf(scList[i].summary);
           final bc = scList[i].arcBeatClass; // v1742：拍类随场景主题下发
@@ -3372,7 +3372,7 @@ class AppState extends ChangeNotifier {
       final cur = wb?.arcRequirements[arcKey] ?? '';
       if (cur.trim().isNotEmpty) buf.writeln('【当前用户改编设定】\n$cur');
       buf.writeln(
-          '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著弧线主题与各场景主题是命题，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
+          '\n【命题思路（v1736）】改编=同一道题写不同的作文：原著弧线命题与各场景命题是题目，人物/设定/事件全换但新内容扣同一道题；作者明确要改题的才换题。讨论围绕"这道题换到新设定怎么写"展开。'
       );
       buf.writeln(
           '\n【任务】讨论前先调用 get_adapt_context（参数 arc=$arcKey）拿原著全貌、已改编数据和当前要求（v1746：与改编生成侧同一份输入），再与作者多轮讨论，把本弧线的改编设定聊具体、聊透（参考改编纪律：冲突形式具体化/禁照搬原著情节模式/新元素沿用原代称禁自拟名/性格内核不变）。'
