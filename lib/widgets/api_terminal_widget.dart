@@ -288,11 +288,17 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
                       child: GestureDetector(
                         onTap: () {
                           // v1732：只终止本页来源的任务（其他页在跑的不受影响）
-                          state.api.abortScope(widget.scope);
-                          TaskScope.run(
-                              widget.scope,
-                              () => state.apiLog(
-                                  '⏹ 用户按下终止【${TaskScope.labels[widget.scope] ?? widget.scope}】，等待本页任务中断...'));
+                          // v1814：宽屏终端scope=system=多页同屏，⏹改为终止全部在跑任务
+                          if (widget.scope == TaskScope.system) {
+                            state.api.abortAllRunning();
+                            state.apiLog('⏹ 用户按下终止【全部任务】');
+                          } else {
+                            state.api.abortScope(widget.scope);
+                            TaskScope.run(
+                                widget.scope,
+                                () => state.apiLog(
+                                    '⏹ 用户按下终止【${TaskScope.labels[widget.scope] ?? widget.scope}】，等待本页任务中断...'));
+                          }
                         },
                         child: Container(
                           padding: const EdgeInsets.symmetric(

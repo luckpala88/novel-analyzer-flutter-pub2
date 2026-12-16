@@ -179,6 +179,16 @@ class ApiService {
   void abort() => abortScope(TaskScope.current);
 
   /// v1732：终止指定来源的任务（终端按钮按当前页传来源；其他页不受影响）
+  /// v1814：宽屏终端scope=system（多页同屏看全部日志）——页面任务挂各页scope，
+  /// abortScope('system')对页面任务是空操作=⏹按了不停。终态：终止全部在跑任务
+  /// （有in-flight的scope掐连接，其余页面scope只设标志让批量循环下轮即停）
+  void abortAllRunning() {
+    for (final sc in TaskScope.labels.keys) {
+      if (sc == TaskScope.system) continue; // system是日志通道不是任务通道
+      abortScope(sc);
+    }
+  }
+
   void abortScope(String scope) {
     _abortedScopes.add(scope);
     _inflight.remove(scope); // 终止即释放该来源的忙锁
