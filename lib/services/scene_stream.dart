@@ -1414,7 +1414,7 @@ Future<bool> reconcileStateLedger({
     log('⛔ 弧线${anum}无零件可对账');
     return false;
   }
-  final config = state.getApiConfig(extStore == null ? 'arc' : 'adapt'); // v1771：改编侧走改编API分区
+  final config = state.getApiConfig(extStore == null ? 'arc' : 'wb'); // v1771改编侧对账；v1809修正：'adapt'不是合法section（getApiConfig无此分支）会静默回落mainApi（TA实测对账独走deepseek）——改编页各调用全走wb，对账同配置
   // v1179：对账与其他任务同款重试一次（实测对账输出无效直接终止整批太脆）
   Future<ApiResult> callReconcile() => state.api.callApi(
         task: extStore == null ? '世界状态对账' : '改编账本对账', // v824任务级反馈
