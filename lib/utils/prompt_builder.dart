@@ -2235,6 +2235,9 @@ class PromptBuilder {
     required List<Scene> scenes,
     int focusSceneIdx = -1,
     bool themesOnly = false,
+    String layer = 'shot', // v1821：原著输入分层（TA 14:00裁决）——arc=题目层
+    // （弧线概述+命题链，无场景看点无分镜）/scene=结构层（加本场景五字段
+    // +分镜拍类链，笔法细节不发）/shot=分镜页全文
   }) {
     final sb = StringBuffer();
     if (themesOnly) {
@@ -2255,6 +2258,41 @@ class PromptBuilder {
         }
         sb.writeln();
       }
+      sb.writeln();
+      return sb.toString();
+    }
+    if (layer == 'arc' || layer == 'scene') {
+      // v1821：分层原著输入（TA 14:00：弧线改编只做弧线级、场景改编在弧线
+      // 框架上做、分镜改编到分镜步再做——各层只发本层需要的原著信息）
+      sb.writeln(
+          '## 原著输入（v1821分层——${layer == 'arc' ? '弧线层只判编排与命题调整方向：场景看点与分镜笔法都不在本层发' : '场景层在弧线框架上做本场景：只发本场景概述与分镜拍类链（结构参照），拍名/扣题/庸笔/妙笔等笔法细节分镜层再发'}）');
+      sb.writeln('弧线$arcNumber：$title');
+      if (arcSummary.trim().isNotEmpty) sb.writeln('弧线概述：$arcSummary');
+      final at = themeOf(arcSummary);
+      sb.writeln('弧线命题：${at.isNotEmpty ? at : '$title（弧线标题即命题缩写）'}');
+      sb.writeln('各场景命题（原著题；括号=场景拍类）：');
+      for (var i = 0; i < scenes.length; i++) {
+        final sc = scenes[i];
+        final st = themeOf(sc.summary);
+        final bc = sc.arcBeatClass.trim();
+        sb.write(
+            '场景${i + 1}：${st.isNotEmpty ? st : sc.name}${bc.isNotEmpty ? '（$bc）' : ''}');
+        if (i == focusSceneIdx) sb.write(' ← 本层改编的场景');
+        sb.writeln();
+        if (layer == 'scene' && i == focusSceneIdx) {
+          if (sc.summary.trim().isNotEmpty) {
+            sb.writeln('本场景概述：${sc.summary.trim()}');
+          }
+          if (sc.shots.isNotEmpty) {
+            final chain = sc.shots
+                .map((sh) => sh.beatClass.trim().isEmpty ? '未标' : sh.beatClass.trim())
+                .join('→');
+            sb.writeln('本场景分镜拍类链（结构参照）：$chain');
+          }
+        }
+      }
+      sb.writeln(
+          '（v1821作答纪律：改编=同一道题写不同的作文——${layer == 'arc' ? '弧线层产出只到弧线级（命题/诉求/概述/九件套），场景命题是否需要调整只写方向性结论，具体场景看点改编留给场景层' : '场景层只做本场景（扣弧线命题与本场景命题），不展开分镜笔法'}）');
       sb.writeln();
       return sb.toString();
     }
