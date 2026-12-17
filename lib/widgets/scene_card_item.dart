@@ -243,10 +243,14 @@ class _SceneCardItemState extends State<SceneCardItem> {
               padding: const EdgeInsets.only(left: 2),
               child: Text(
                 '🏷 $_themeLine',
-                style: const TextStyle(
+                style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
-                  color: Color(0xFFB45309),
+                  // v1823：命题行金棕→深青绿（TA 14:32点名共享单车teal色，
+                  // 深一点保白天对比；夜间提亮版不刺眼）
+                  color: V469Style.isNight
+                      ? const Color(0xFF45C7B6)
+                      : const Color(0xFF0D9488),
                 ),
               ),
             ),
