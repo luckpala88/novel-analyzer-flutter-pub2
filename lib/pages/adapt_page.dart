@@ -1555,8 +1555,12 @@ return true;
                                 MediaQuery.of(ctx).viewInsets.bottom) *
                             0.45,
                   ),
-                  child: SingleChildScrollView(
-                    child: TextField(
+                  // v1815：直接受高度约束让TextField内部滚动（去掉内层
+                  // SingleChildScrollView）——原结构内层滚到底后手势仍被内层
+                  // 消费传不到外层滚动，而内层视口底部被弹窗裁掉=最底下几行
+                  // 永远看不见（TA 09:25实测）；有界视口内部滚动滚到底内容
+                  // 底必在框内可见，无盲区
+                  child: TextField(
                       controller: ctrl,
                       // v397：自适应高度——内容几行撑几行，超高才滚动
                       minLines: 4,
@@ -1567,7 +1571,6 @@ return true;
                         hintText: '空=未生成。改编时漏的原著词点下方添加或手填；点「AI重拟新名」只重拟右列，左列与手动行不动',
                       ),
                       onChanged: (v) => state.worldBook?.nameMapping = v,
-                    ),
                   ),
                 ),
               ],
