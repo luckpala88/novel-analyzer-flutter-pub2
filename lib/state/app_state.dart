@@ -212,7 +212,8 @@ class AppState extends ChangeNotifier {
   bool promptWenyan = true;
   // v1048：设计自审开关——生成草稿后独立AI审核设计是否落实为符合作家风格的（v1218原"编排自审"）
   // 具体情节，不合格推翻重来（默认开，关=零API成本）
-  bool choreoSelfReview = true;
+  // v1817：默认关（TA裁决：改编自审烧API且当前词链有分层缺陷，关闭=不调用审核直接过）
+  bool choreoSelfReview = false;
   // v1147：三tab独立温度组——弧线续写/场景续写/分镜续写各自独立
   // （v1140书级单组被弧线卡与场景卡复用=联动，用户实测点名拆分）
   final arcTemp = ChoreoTempGroup(); // 弧线续写tab：弧线帮想/弧线条目草稿
@@ -1552,9 +1553,9 @@ class AppState extends ChangeNotifier {
     // v1041：文言开关（默认true保持原行为，用户可关）
     promptWenyan =
         storage.readFile('${p}prompt_wenyan.flag') != 'false';
-    // v1048：设计自审开关（默认开，v1218原"编排自审"）
+    // v1048：设计自审开关（v1817改默认关：flag缺失=关，显式'true'才开）
     choreoSelfReview =
-        storage.readFile('${p}choreo_self_review.flag') != 'false';
+        storage.readFile('${p}choreo_self_review.flag') == 'true';
     // v1136：帮想/草稿独立温度（默认关=用API温度；值默认1.8）
     // v1147：三tab温度组——scene组兼容旧choreo_*flag（旧值优先读，只做迁移源）
     arcTemp.load(storage, p, 'arc');

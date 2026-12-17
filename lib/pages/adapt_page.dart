@@ -2166,7 +2166,7 @@ Future<void> _batchGenNameMap(AppState state) => TaskScope.run('adapt', () => _b
               ),
             ),
             Expanded(
-              child: Text('设计自审（生成后AI审核设计是否落实为符合作家风格的具体情节，不合格推翻重来）',
+              child: Text('自审（开=弧线总结/分镜填充等改编产物生成后调API审核修订；关=不调用API直接采纳）',
                   style: TextStyle(
                       fontSize: _cf(11), color: V469Style.arcBody)),
             ),
