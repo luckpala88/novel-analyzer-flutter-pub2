@@ -5763,6 +5763,29 @@ Future<void> _addContinueArc(AppState state, Arc? arc, {String? failReason}) => 
                         ),
                     ],
                   ),
+                    // v1818：改编自审开关提到弧线卡上（TA 12:12截图找不到
+                    // 规划卡里的开关）——同一个choreoSelfReview两处显示
+                    Row(
+                      children: [
+                        SizedBox(
+                          width: 26,
+                          height: 26,
+                          child: Checkbox(
+                            value: state.choreoSelfReview,
+                            onChanged: (v) => setState(
+                                () => state.setChoreoSelfReview(v ?? false)),
+                          ),
+                        ),
+                        const Expanded(
+                          child: Text(
+                            '自审（开=生成后调API审核修订；关=不调用直接采纳）',
+                            style:
+                                TextStyle(fontSize: 11, color: Colors.grey),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 4),
                     // v595：改编按键放声明下方（带行间距）
                     const SizedBox(height: 8),
                     Row(
