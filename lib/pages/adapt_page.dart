@@ -1371,8 +1371,7 @@ return true;
                     MediaQuery.of(ctx).viewInsets.bottom -
                     140,
               ),
-              child: SingleChildScrollView(
-                child: Column(
+              child: Column(
                   mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -1548,19 +1547,14 @@ return true;
                   ),
                 ],
                 const SizedBox(height: 4),
-                ConstrainedBox(
-                  constraints: BoxConstraints(
-                    // v632：跟随键盘收缩——屏高−viewInsets再取45%，键盘弹出时大文本框不会撑爆弹窗
-                    maxHeight:
-                        (MediaQuery.of(ctx).size.height -
-                                MediaQuery.of(ctx).viewInsets.bottom) *
-                            0.45,
-                  ),
-                  // v1815：直接受高度约束让TextField内部滚动（去掉内层
-                  // SingleChildScrollView）——原结构内层滚到底后手势仍被内层
-                  // 消费传不到外层滚动，而内层视口底部被弹窗裁掉=最底下几行
-                  // 永远看不见（TA 09:25实测）；有界视口内部滚动滚到底内容
-                  // 底必在框内可见，无盲区
+                Flexible(
+                  // v1825：映射表拉不到底根治（TA 18:32实测v1815仍复发）——
+                  // 45%屏高盒+上方各行超出弹窗可视高=盒底被弹窗裁成盲区
+                  // （内滚到底也看不见），且拖拽被TextField内滚手势消费传
+                  // 不到外层（沙盒探查实证）。对齐账本弹层范式：正文区拿
+                  // 剩余可视空间——Flexible直受外层maxHeight约束，盒高=
+                  // 弹窗可视高减上方各行实际高度，盒底永远在可视区内，
+                  // 内滚到底末行必可见；短表收缩长表内滚
                   child: TextField(
                       controller: ctrl,
                       // v397：自适应高度——内容几行撑几行，超高才滚动
@@ -1576,7 +1570,6 @@ return true;
                 ),
               ],
                 ),
-              ),
             ),
           ),
           actions: [
