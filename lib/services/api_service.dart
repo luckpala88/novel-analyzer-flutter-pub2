@@ -189,6 +189,14 @@ class ApiService {
     }
   }
 
+  /// v1826：某scope当前是否有在跑的请求/任务（⏹兜底升级判定用）
+  /// _inners/_clients=活跃请求的client（请求结束即移除）；
+  /// _inflight=该来源在途请求数（>0=整条任务链在跑）
+  bool hasActiveScope(String scope) =>
+      _inners.containsKey(scope) ||
+      _clients.containsKey(scope) ||
+      (_inflight[scope] ?? 0) > 0;
+
   void abortScope(String scope) {
     _abortedScopes.add(scope);
     _inflight.remove(scope); // 终止即释放该来源的忙锁

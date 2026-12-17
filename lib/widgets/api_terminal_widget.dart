@@ -293,11 +293,25 @@ class _ApiTerminalWidgetState extends State<ApiTerminalWidget> {
                             state.api.abortAllRunning();
                             state.apiLog('⏹ 用户按下终止【全部任务】');
                           } else {
+                            // v1826：兜底升级（TA 02:49实测创作页⏹按了不停
+                            // ——机制沙盒实测330ms即掐断没问题，真凶=在跑
+                            // 任务不在本页scope：某入口打标丢失落回system，
+                            // abortScope(本页)打不中）。先杀本页scope；杀完
+                            // 若全局仍有in-flight（aiInflight>0）=有任务不在
+                            // 本页scope，升级为全部终止兜底
+                            final hadHere =
+                                state.api.hasActiveScope(widget.scope);
                             state.api.abortScope(widget.scope);
-                            TaskScope.run(
-                                widget.scope,
-                                () => state.apiLog(
-                                    '⏹ 用户按下终止【${TaskScope.labels[widget.scope] ?? widget.scope}】，等待本页任务中断...'));
+                            if (!hadHere && state.aiInflight.value > 0) {
+                              state.api.abortAllRunning();
+                              state.apiLog(
+                                  '⏹ 本页无此scope的在跑任务但全局有——按终止【全部任务】兜底（疑似任务打标丢失）');
+                            } else {
+                              TaskScope.run(
+                                  widget.scope,
+                                  () => state.apiLog(
+                                      '⏹ 用户按下终止【${TaskScope.labels[widget.scope] ?? widget.scope}】，等待本页任务中断...'));
+                            }
                           }
                         },
                         child: Container(
