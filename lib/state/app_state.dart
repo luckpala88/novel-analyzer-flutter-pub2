@@ -3346,9 +3346,9 @@ class AppState extends ChangeNotifier {
     } else {
       title = '弧线$arcKey改编讨论';
       buf.writeln('【讨论目标】弧线$arcKey 的弧线改编设定');
-      if (arc != null && arc.summary.trim().isNotEmpty) {
-        buf.writeln('【原著弧线概述】${arc.summary}');
-      }
+      // v1820：首条消息只带题目层（TA 12:45裁决：命题+诉求保留，概述不贴——
+      // 旧分组概述是v1736残留，详细版v1737所加，两份都冗余；内容层AI先调
+      // get_adapt_context按需取，场景具体改编在场景tab聊）
       // v1736：命题链（弧线主题+各场景主题，只带题目不带概述）——讨论锚在"同一道题换设定怎么写"
       // v1737：主题源与改编侧同序（详细概述→拆解概述→分组概述），与弧线卡显示一致；都没有用标题兜底
       final an = arcAnalyses[arcKey];
@@ -3358,8 +3358,10 @@ class AppState extends ChangeNotifier {
           ? detailed
           : (an?.arcSummary.isNotEmpty == true ? an!.arcSummary : arc?.summary ?? ''));
       buf.writeln('【原著弧线命题】${arcTheme.isNotEmpty ? arcTheme : '${arc?.title ?? ''}（弧线标题即命题缩写）'}');
-      if (detailed.isNotEmpty && detailed != arc?.summary) {
-        buf.writeln('【原著弧线概述（详细版）】$detailed');
+      final reqM = RegExp('【诉求】\\s*([^\\n]+)').firstMatch(
+          detailed.isNotEmpty ? detailed : (arc?.summary ?? ''));
+      if (reqM != null) {
+        buf.writeln('【原著诉求】${reqM.group(1)?.trim()}');
       }
       final scList = arcAnalyses[arcKey]?.scenes ?? const [];
       if (scList.isNotEmpty) {
