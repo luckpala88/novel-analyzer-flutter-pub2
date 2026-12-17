@@ -36,7 +36,7 @@ const String agentToolDoc = '''
 14. {"tool":"get_shots","args":{"arc":1,"scene":2}} —— 读分镜（只读）：arc=弧线号，scene=该弧线内场景序号。返回该场景全部分镜的field/how/end_text清单。用户说"看某弧线某场景的分镜"用这个；读切片用get_scene
 15. {"tool":"search_content","args":{"keyword":"关键词","field":"all","scope":"scenes"}} —— 内容搜索（只读）。scope="scenes"(默认)=已扫描场景流（48章场景切片+概述）；scope="book"=全书章节库原文（含未扫描章节，返回命中章号+摘录，覆盖1670章全库）。field可选"text"/"summary"/"all"(默认，仅scenes模式)。用户问"哪里提到XX/某情节在第几章/找关于XX的场景"用这个——已扫章节优先搜scenes（有场景定位），未扫内容或全书范围用scope="book"；没命中换同义词再搜
 16. {"tool":"query_help","args":{"topic":"关键词"}} —— 查《功能说明书》（只读）：topic=功能关键词（如"改编""画图""云同步""路径""续写"）；省略topic=返回章节目录。返回1-2个最相关章节全文（含用法+注意点）。用户问"某功能怎么用/要注意什么/文件存哪/和同事解释某功能"时先查手册再回答，答案以手册为准，禁止凭空编造功能细节
-17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2}} —— 改编讨论三件套（只读，v1746）：返回该弧线的原著全貌（分镜页全文：弧线/各场景概述与拍类/各分镜拍名·主题·扣题·庸笔·妙笔）+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编设定（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）。讨论改编、聊改编设定、问"原著这道题怎么换设定写"时先调这个
+17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2,"layer":"scene"}} —— 改编讨论三件套（只读，v1746；v1821按层分流）：返回该弧线的原著输入+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编设定（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）；layer=原著输入分层（可省：带scene默认scene层=弧线概述+命题链+本场景概述与分镜拍类链；不带scene默认arc层=弧线概述+命题链；layer="shot"=分镜页全文含拍名·主题·扣题·庸笔·妙笔——只有分镜层讨论才需要）。讨论改编、聊改编设定、问"原著这道题怎么换设定写"时先调这个，弧线层讨论别用layer=shot翻分镜笔法
 规则：一次只发一个指令，发出后停止等待结果；任务完成后用自然语言汇报结果；用户闲聊时不要发指令；问功能用法/注意点/文件路径时先用query_help查手册再答。
 ''';
 
@@ -69,13 +69,20 @@ AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> 
   final scnArg = args['scene'];
   final scn = scnArg == null ? -1 : (int.tryParse('$scnArg') ?? -1);
   final buf = StringBuffer();
-  buf.writeln('【原著全貌（v1745三层改编共用的同一份原著输入）】');
+  // v1821：原著输入按层分流（与改编生成侧同规矩）——弧线层讨论只发题目层，
+  // 场景层讨论发结构层，显式layer=shot才发分镜页全文
+  final layerArg = '${args['layer'] ?? ''}';
+  final layer = layerArg == 'shot' || layerArg == 'scene' || layerArg == 'arc'
+      ? layerArg
+      : (scn >= 1 ? 'scene' : 'arc');
+  buf.writeln('【原著输入（v1821按讨论层分流——$layer层）】');
   buf.writeln(PromptBuilder.buildArcOriginalBlock(
     arcNumber: a0.number,
     title: a0.title,
     arcSummary: sum,
     scenes: scenes,
     focusSceneIdx: scn - 1,
+    layer: layer,
   ));
   // ②上层已改编数据
   String? arcEntryKey;
