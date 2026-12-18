@@ -2727,6 +2727,19 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
       // v1064：单镜自审——独立AI终审（事件驱动执行/对白纪律/作家风格），
       // FAIL带意见重写一次（二稿直接采纳）；choreoSelfReview开关关=零成本。
       // 用户裁决：逐镜每镜都审，不担心API调用过多
+      // v1829：虐爽账目强制把关（TA裁决必须强制——脱离自审开关，单镜
+      // 正文生成后必审；FAIL带意见修订最多2轮）
+      if (body.trim().length > 100 && !state.api.isAborted) {
+        body = await PromptBuilder.nueShuangGuard(
+          api: state.api,
+          config: config,
+          kind: '分镜正文',
+          draft: body,
+          contextBlock: '【分镜结构】\n$shotBlock',
+          log: _addLog,
+          aborted: () => state.api.isAborted || state.userAborted,
+        );
+      }
       if (state.choreoSelfReview && body.trim().length > 100 && !state.api.isAborted) {
         setState(() => _isGenerating = true);
         try {

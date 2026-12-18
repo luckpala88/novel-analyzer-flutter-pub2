@@ -6683,11 +6683,22 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
                 (e.sceneTag == null || e.sceneTag!.isEmpty))
             .firstOrNull;
         if (sumEntry != null) {
+          // v1829：虐爽账目强制把关（脱离自审开关，生成后必审）
+          final nsCtx = '【改编设定】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}';
+          sumEntry.content = await PromptBuilder.nueShuangGuard(
+            api: state.api,
+            config: state.getApiConfig('wb'),
+            kind: '弧线总结',
+            draft: sumEntry.content,
+            contextBlock: nsCtx,
+            log: _addLog,
+            aborted: () => state.api.isAborted || state.userAborted,
+          );
           final revised = await _selfReviewRevise(
             state,
             '弧线总结',
             sumEntry.content,
-            '【改编设定】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}',
+            nsCtx,
           );
           if (revised.trim() != sumEntry.content.trim()) {
             sumEntry.content = revised;
@@ -7105,11 +7116,23 @@ Future<void> _generateForArc( AppState state, Arc arc, int totalArcs, { String l
               fallbackSummary: scene.summary,
             );
             if (merged) {
+              // v1829：虐爽账目强制把关（脱离自审开关，生成后必审）
+              final nsCtx2 = '【改编设定】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}'
+                  '\n【场景框架】\n${_sceneBlockFromArcEntry(state, arcKey, si)}';
+              final guardedFill = await PromptBuilder.nueShuangGuard(
+                api: state.api,
+                config: state.getApiConfig('wb'),
+                kind: '分镜填充',
+                draft: fillContent,
+                contextBlock: nsCtx2,
+                log: _addLog,
+                aborted: () => state.api.isAborted || state.userAborted,
+              );
               // v1057：分镜填充自审+AI修订（FAIL带意见修订，替换场景块）
               final revisedFill = await _selfReviewRevise(
                 state,
                 '分镜填充',
-                fillContent,
+                guardedFill,
                 '【改编设定】\n${hasReq ? state.worldBook!.requirements.trim() : '（无）'}'
                     '\n【场景框架】\n${_sceneBlockFromArcEntry(state, arcKey, si)}',
               );

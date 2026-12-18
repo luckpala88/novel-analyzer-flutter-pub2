@@ -5,6 +5,8 @@ import '../models/world_book.dart';
 import '../models/scene.dart'; // v1745：统一原著输入用Scene模型
 import 'chinese_number.dart';
 import 'text_cleaner.dart';
+import '../services/api_service.dart'; // v1829虐爽把关
+import '../models/api_config.dart';
 
 class PromptBuilder {
 
@@ -143,6 +145,85 @@ class PromptBuilder {
       '2. **虐爽反差要够大**：虐点=目标与处境的不对等——动笔时把不对等摆到明处拉满（资源/身份/信息/实力的差距用具体细节对比，如"保命符箓舍不得丢vs外行法符当烟花"这种量级）；爽点=欠债偿还，释放力度必须与前面憋屈的深度相称——虐憋得越深爽放得越痛快。\n'
       '3. **节奏跟拍类标注走**：对策拍写期待与悬念（成败未定读者才等着看，禁提前发爽）；揭晓权留给结果拍，按标注给爽/虐/爽中埋虐——爽中埋虐（爽的同时埋下新憋屈）是连环记账常态，能用就不一次清账。\n'
       '4. **味道优先于情节**：反差的具体桥段必须换新（禁照搬原著手段），但憋屈的维度+欠债的深度+释放的方式这套账目结构要保住——原著的"味道"就在这。\n';
+
+  /// v1829虐爽账目强制把关（TA 09:55裁决：必须强制把关——脱离自审开关，
+  /// 生成后必审；只查主旨三件：目标原因说清/虐爽反差够大/揭晓节奏不提前
+  /// 发爽。FAIL带意见修订，最多2轮；仍不过或调用失败=采用当前稿+警告日志
+  /// （不炸任务）。共用一份：改编弧线总结/分镜填充+创作单镜正文三处挂接）
+  static Future<String> nueShuangGuard({
+    required ApiService api,
+    required ApiConfig config,
+    required String kind,
+    required String draft,
+    required String contextBlock,
+    required void Function(String) log,
+    required bool Function() aborted,
+  }) async {
+    if (draft.trim().isEmpty) return draft;
+    final sys = '你是资深网文主编，对刚生成的$kind做虐爽账目专项审核（主旨：目标原因要说清、虐爽反差要够大）。只查以下三件（任一不过=FAIL）：\n'
+        '①目标原因：角色的目标是否带"为何非做不可"的原因链（写到处境根子，读者能看懂角色为什么这么拼）——只有目标没有来由=FAIL；\n'
+        '②虐爽反差：虐点的不对等是否摆到明处且拉得够大（资源/身份/信息/实力差距有具体对比）、爽的释放力度是否与憋屈的深度相称——反差温吞/爽来得轻易=FAIL；\n'
+        '③揭晓节奏：有没有在对策拍提前发爽（成败未定时就让主角得手/让读者满足）——提前发爽=FAIL；爽中埋虐处理得当不扣分；\n'
+        '注：内容天然无虐爽（纯日常/温情过场）且处理得当=PASS，禁为凑审核硬加冲突。\n'
+        '输出格式：第一行只写PASS或FAIL；FAIL时从第二行写具体问题清单（指明哪件不过、怎么改）';
+    const reviseSys = '你是网文主编。按审核意见修订以下内容，只修正意见指出的虐爽账目问题（补目标的原因链/拉大反差对比/把爽挪到结果拍揭晓），其余内容保持原样；保持原有结构与格式不变；只输出修订后的完整内容，禁止解释性文字';
+    var cur = draft;
+    for (var round = 1; round <= 2; round++) {
+      if (aborted()) return cur;
+      final r = await api.callApi(
+        task: '虐爽把关',
+        systemPrompt: sys,
+        userPrompt: '$contextBlock\n\n【待审$kind】\n$cur',
+        apiConfig: config,
+      );
+      if (!r.isSuccess) {
+        log('⚠️ 虐爽把关调用失败——按当前稿继续');
+        return cur;
+      }
+      final out = TextCleaner.normalizeAiOutput(r.content).trim();
+      final first =
+          out.isEmpty ? '' : out.split('\n').first.trim().toUpperCase();
+      if (first.startsWith('PASS')) {
+        log(round == 1 ? '✅ 虐爽把关通过（$kind）' : '✅ 虐爽复审通过（$kind第$round轮）');
+        return cur;
+      }
+      if (!first.startsWith('FAIL')) {
+        log('ℹ️ 虐爽把关输出不规范——按当前稿继续');
+        return cur;
+      }
+      final reason = out.contains('\n') ? out.substring(out.indexOf('\n') + 1).trim() : '';
+      if (round == 2) {
+        log('⚠️ 虐爽把关2轮未过——采用修订稿继续（意见：${reason.length > 120 ? '${reason.substring(0, 120)}…' : reason}）');
+        return cur;
+      }
+      log('⛔ 虐爽把关不合格（$kind）——带意见修订');
+      if (reason.isNotEmpty) log('把关意见：$reason');
+      final rv = await api.callApi(
+        task: '虐爽修订',
+        systemPrompt: reviseSys,
+        userPrompt: '$contextBlock\n\n【待修订$kind】\n$cur\n\n【审核意见（必须修正）】\n$reason',
+        apiConfig: config,
+      );
+      if (!rv.isSuccess) {
+        log('⚠️ 虐爽修订失败——按当前稿继续');
+        return cur;
+      }
+      final body = TextCleaner.stripQuotedFragment(
+        TextCleaner.decodeLiteralNewlines(
+          TextCleaner.stripDecorativeEmoji(
+            TextCleaner.normalizeAiOutput(rv.content,
+                jsonMode: config.formatMode == 'json'),
+          ),
+        ),
+      ).trim();
+      if (body.length >= cur.length ~/ 3) {
+        cur = body;
+      } else {
+        log('⚠️ 虐爽修订稿异常偏短——按原稿继续');
+      }
+    }
+    return cur;
+  }
 
   /// v1811角色设定继承纪律（TA 22:15：推演改编把原著角色隐疾直接搬进新稿——性格内核可继承，非性格设定禁照抄须同功能等价替换）
   static const personaSwapRule =
