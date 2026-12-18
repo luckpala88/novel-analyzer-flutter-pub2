@@ -493,7 +493,9 @@ Future<void> runGlobalSceneScan({
             // v1803五字段首行=命题，【看点】开头也放行=AI漏命题但写了看点）
             if (sc.summary.isNotEmpty &&
                 !sc.summary.trimLeft().startsWith('【命题】') &&
-                !sc.summary.trimLeft().startsWith('【看点】')) {
+                !sc.summary.trimLeft().startsWith('【看点】') &&
+                !sc.summary.trimLeft().startsWith('【爽点】') &&
+                !sc.summary.trimLeft().startsWith('【虐点】')) {
               sc.summary =
                   '【命题】${sc.name}\n${sc.summary.trimLeft()}';
             }

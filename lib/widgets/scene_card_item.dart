@@ -50,7 +50,8 @@ class _SceneCardItemState extends State<SceneCardItem> {
     // v1800：捕获止于换行或下一个【——单行摘要时旧式"抓到换行为止"会把
     // 后三字段全抓进折叠副标题（整段橙红跑出来，平板14:09实测实证）
     // v1803：折叠副标题改显【看点】（命题太抽象不带梗），存量回落【场景主题】
-    final m = RegExp('【看点】([^\\n【]*)').firstMatch(widget.scene.summary) ??
+    final m = RegExp('【爽点】([^\\n【]*)').firstMatch(widget.scene.summary) ??
+        RegExp('【看点】([^\\n【]*)').firstMatch(widget.scene.summary) ??
         RegExp('【场景主题】([^\\n【]*)').firstMatch(widget.scene.summary);
     return (m?.group(1) ?? '').trim();
   }
