@@ -55,6 +55,14 @@ class _SceneCardItemState extends State<SceneCardItem> {
         RegExp('【场景主题】([^\\n【]*)').firstMatch(widget.scene.summary);
     return (m?.group(1) ?? '').trim();
   }
+
+  // v1847：折叠副标题带字段标签（TA 16:54：前面加一个【爽点】，与字段名对齐一眼可辨）
+  String get _subLabel {
+    final t = widget.scene.summary;
+    if (t.contains('【爽点】')) return '【爽点】';
+    if (t.contains('【看点】')) return '【看点】';
+    return '【主题】';
+  }
   // v1028同款：内容Key+实测高度——收起时"滚动位置-内容高度"精确回位
   final GlobalKey _contentKey = GlobalKey();
   double _contentHeight = 0;
@@ -243,7 +251,7 @@ class _SceneCardItemState extends State<SceneCardItem> {
             Padding(
               padding: const EdgeInsets.only(left: 2),
               child: Text(
-                '🏷 $_themeLine',
+                '$_subLabel$_themeLine',
                 style: TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w600,
