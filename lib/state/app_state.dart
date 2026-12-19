@@ -137,6 +137,10 @@ class AppState extends ChangeNotifier {
   ArcScan? arcScan;
   // v431：全局场景流——场景脱离弧线独立存在，按章流窗口划分，弧线分组引用
   List<Scene> globalScenes = [];
+  // v1874：补扫金句断点——已检到的场景下标（0-based，受限于已有场景；
+  // 新扫描的场景超出断点=下次增量自然纳入；重扫场景流不清它也无妨
+  // ——缺金句判定按summary实际内容，重复检只是多查一遍）
+  int goldenBackfilledUpTo = 0;
   int globalSceneScannedUpTo = 0; // 已划分到的章节（1-based，失败停机续跑锚点）
   // v534：字符级续切锚点——剪断时按保留末场景切片精确算出的章索引+章内偏移，
   // 重扫窗口直接从该偏移喂文本，不做任何文本搜索（短句indexOf会被两更重头骗）
@@ -2123,6 +2127,7 @@ class AppState extends ChangeNotifier {
         'group_batch': groupBatchSize,
         'scene_single_step': sceneSingleStep, // v1785
         'group_single_step': groupSingleStep,
+        'golden_up_to': goldenBackfilledUpTo, // v1874
         'scenes': globalScenes.map((e) => e.toJson()).toList(),
       }),
     );
@@ -2150,6 +2155,7 @@ class AppState extends ChangeNotifier {
       groupBatchSize = (data['group_batch'] as num?)?.toInt() ?? 30;
       sceneSingleStep = data['scene_single_step'] == true; // v1785
       groupSingleStep = data['group_single_step'] == true;
+      goldenBackfilledUpTo = (data['golden_up_to'] as int?) ?? 0; // v1874
       globalScenes = (data['scenes'] as List? ?? [])
           .map((e) => Scene.fromJson(e as Map<String, dynamic>))
           .toList();

@@ -388,6 +388,19 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                         _addLog('🔧 菜单触发：重新扫描场景');
                         _confirmRescanScenes(state);
                       }
+                      if (v == 'golden_continue' || v == 'golden_restart') {
+                        _addLog(v == 'golden_restart'
+                            ? '🔧 菜单触发：补扫金句（从头重检全部已有场景）'
+                            : '🔧 菜单触发：补扫金句（增量）');
+                        TaskScope.run(
+                          'scene',
+                          () => runGoldenLineBackfill(
+                            state: state,
+                            log: _addLog,
+                            fromStart: v == 'golden_restart',
+                          ),
+                        );
+                      }
                     },
                     itemBuilder: (c) => [
                       PopupMenuItem(
@@ -413,6 +426,30 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                                   ? '扫描场景（从第${state.globalSceneScannedUpTo + 1}章继续）'
                                   : '扫描场景（全书场景流）',
                           style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      // v1874：补扫金句——旧场景不重扫补金句字段（支持
+                      // 增量断点续跑/从头重检，范围受限于已有场景）
+                      PopupMenuItem(
+                        value: 'golden_continue',
+                        height: 40,
+                        enabled:
+                            !state.sceneStreamBusy && state.chapters.isNotEmpty,
+                        child: Text(
+                          state.goldenBackfilledUpTo > 0 &&
+                                  state.goldenBackfilledUpTo <
+                                      state.globalScenes.length
+                              ? '补扫金句（从场景\${state.goldenBackfilledUpTo + 1}增量续跑）'
+                              : '补扫金句（全部\${state.globalScenes.length}个已有场景）',
+                          style: const TextStyle(fontSize: 13),
+                        ),
+                      ),
+                      const PopupMenuItem(
+                        value: 'golden_restart',
+                        height: 40,
+                        child: Text(
+                          '补扫金句（从头重检全部已有场景）',
+                          style: TextStyle(fontSize: 13),
                         ),
                       ),
                       const PopupMenuItem(

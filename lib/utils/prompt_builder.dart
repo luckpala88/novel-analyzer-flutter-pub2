@@ -3140,6 +3140,25 @@ class PromptBuilder {
         '所有字符串值内一律用中文引号""，禁止英文双引号"（强调词、专有名词引用都用中文引号）——英文引号会截断JSON。\n\n';
   }
 
+  /// v1874：补扫金句system prompt（TA 05:40：旧场景不重扫也能补金句）
+  static String buildGoldenLineBackfillSystemPrompt() {
+    return '你是网文拆解助手。任务：从给定的场景原文里找金句。\n\n'
+        '【金句】定义（v1831定稿）：本场原文里值得摘抄的句子——有表现力的台词/旁白/内心独白，**照抄原文**（可1-3句，多句用换行分隔）；判断标准：单独拎出来仍有味道、能当签名档的句子。\n'
+        '纪律：只输出金句原文本身，禁止加任何说明/标签/引号包裹/评析；本场确实没有金句就只输出一个字：无\n\n';
+  }
+
+  static String buildGoldenLineBackfillUserPrompt({
+    required int sceneNo,
+    required String name,
+    required String summary,
+    required String src,
+  }) {
+    return '场景$sceneNo「$name」\n'
+        '场景概述（供理解情境用，金句从原文里找）：\n$summary\n\n'
+        '场景原文：\n$src\n\n'
+        '输出金句（照抄原文，可1-3句，没有就输出：无）';
+  }
+
   static String buildGlobalSceneUserPrompt({
     required String windowText,
     required int fromChapter,

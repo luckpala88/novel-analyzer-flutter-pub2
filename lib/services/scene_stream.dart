@@ -1972,3 +1972,111 @@ String? auditArcCoverage(List<Arc> arcs, int totalScenes, int lastChapter) {
   }
   return null;
 }
+
+
+/// v1874：补扫金句（TA 05:40：旧场景不重扫也能补金句字段）——逐场景取
+/// 场景原文找金句，summary末尾补【金句】行。支持从头/增量（断点
+/// goldenBackfilledUpTo持久化），范围受限于已有场景（新扫场景下次增量
+/// 纳入）；每场景完成即落盘（原子成果点），失败即停不自动重试
+Future<void> runGoldenLineBackfill({
+  required AppState state,
+  required void Function(String msg) log,
+  required bool fromStart,
+}) async {
+  final scenes = state.globalScenes;
+  if (scenes.isEmpty) {
+    log('⛔ 无场景数据——先批量扫描场景');
+    return;
+  }
+  if (fromStart) {
+    state.goldenBackfilledUpTo = 0;
+  }
+  final start =
+      state.goldenBackfilledUpTo.clamp(0, scenes.length);
+  // 待补=断点之后且缺【金句】的场景（断点前"无金句"的场景不重复检）
+  final targets = <int>[
+    for (var i = start; i < scenes.length; i++)
+      if (!scenes[i].summary.contains('【金句】')) i,
+  ];
+  if (targets.isEmpty) {
+    log('✓ 场景${start + 1}-${scenes.length}全部检完，无缺金句场景'
+        '${start >= scenes.length && scenes.isNotEmpty ? '（已有${scenes.length}个场景全检过）' : ''}');
+    return;
+  }
+  log('补扫金句（受限于已有${scenes.length}个场景）：'
+      '${fromStart ? '从头' : '从场景${start + 1}增量'}，待检${targets.length}个');
+  state.setSceneStreamBusy(true);
+  // v181同款：清除上次abort残留
+  state.api.clearAbort();
+  state.userAborted = false;
+  final config = state.getApiConfig('scene');
+  var added = 0;
+  try {
+    for (final i in targets) {
+      if (state.userAborted) {
+        log('已终止补扫（新增$added条金句）——断点已存，稍后点增量续跑');
+        return;
+      }
+      final sc = scenes[i];
+      // 场景原文：物化切片优先，未物化回落章节区间
+      var src = sc.text.trim();
+      if (src.isEmpty) {
+        final buf = StringBuffer();
+        for (var ci = 0; ci < state.chapters.length; ci++) {
+          final ch = state.chapters[ci];
+          final n = ch.number > 0 ? ch.number : ci + 1;
+          if (n >= sc.startChapter && n <= sc.endChapter) {
+            buf.write('\n\n=== 第$n章 ===\n\n${ch.content}');
+          }
+        }
+        src = buf.toString().trim();
+      }
+      if (src.isEmpty) {
+        log('⚠ 场景${i + 1}「${sc.name}」无原文切片，跳过');
+        state.goldenBackfilledUpTo = i + 1;
+        state.saveGlobalScenes();
+        continue;
+      }
+      final result = await state.api.callApi(
+        task: '补扫金句',
+        systemPrompt: PromptBuilder.buildGoldenLineBackfillSystemPrompt(),
+        userPrompt: PromptBuilder.buildGoldenLineBackfillUserPrompt(
+          sceneNo: i + 1,
+          name: sc.name,
+          summary: sc.summary,
+          src: src,
+        ),
+        apiConfig: config,
+      );
+      if (!result.isSuccess) {
+        log('⛔ 场景${i + 1}请求失败：${result.error}——失败即停（已补$added条），稍后再点增量续跑');
+        return;
+      }
+      // 金句=照抄原文——剥围栏/标签后原样入库，禁净化/标点归一（会破坏原文）
+      var line = result.content.trim();
+      line = line
+          .replaceAll(RegExp(r'^```[a-zA-Z]*\n?'), '')
+          .replaceAll(RegExp(r'\n?```\s*$'), '')
+          .replaceAll(RegExp(r'^【金句】[：:]?\s*'), '')
+          .trim();
+      final noGold = line.isEmpty ||
+          line == '无' ||
+          line.contains('没有金句') ||
+          line.contains('无金句');
+      if (!noGold) {
+        if (!sc.summary.endsWith('\n')) sc.summary += '\n';
+        sc.summary += '【金句】\n$line';
+        added++;
+        log('✓ 场景${i + 1}「${sc.name}」补到金句');
+      } else {
+        log('场景${i + 1}「${sc.name}」：无金句');
+      }
+      // v1678铁律：每场景=原子成果点立即落盘
+      state.goldenBackfilledUpTo = i + 1;
+      state.saveGlobalScenes();
+    }
+    log('补扫完成：新增$added条金句（${targets.length}个场景已检）');
+  } finally {
+    state.setSceneStreamBusy(false);
+  }
+}
