@@ -656,7 +656,9 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       if (firstE != null && firstE.comment.trim().isNotEmpty) {
         arcTitle = firstE.comment.trim();
       }
-      widgets.add(
+      // v1871：展开时蓝色边框包围本弧线全部内容（TA 21:43：多条弧线时
+      // 边界一眼可辨）；收起时只渲染组头
+      final inArc = <Widget>[
         _groupHeader(
           '📖 $arcTitle',
           chapterRange,
@@ -664,45 +666,60 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
           'arc_$akStr',
           arcList.length + sceneEntryCnt,
         ),
-      );
-      if (_collapsedGroups.contains('arc_$akStr')) continue;
-      // v1869：弧线级条目炸开——概述卡+场景卡列表+零件卡（分镜页同款结构）
-      for (final e in arcList) {
-        widgets.addAll(_arcExploded(state, e, akStr));
-      }
-      // 场景卡片列表（缩进一级示层级）
-      for (final tag in scenesOfArc) {
-        final list = sceneGroups[tag]!;
-        final sceneIdx = idxOf(tag);
-        var sceneName = '场景${sceneIdx + 1}';
-        var sceneRange = '';
-        final scenes = state.arcScenes[akStr] ?? [];
-        if (sceneIdx < scenes.length) {
-          sceneName = scenes[sceneIdx].name;
-          sceneRange = scenes[sceneIdx].chapterRange;
+      ];
+      if (!_collapsedGroups.contains('arc_$akStr')) {
+        // v1869：弧线级条目炸开——概述卡+场景卡列表+零件卡（分镜页同款结构）
+        for (final e in arcList) {
+          inArc.addAll(_arcExploded(state, e, akStr));
         }
-        widgets.add(
-          Padding(
-            padding: const EdgeInsets.only(left: 14),
-            child: _groupHeader(
-              '🎬 $sceneName',
-              sceneRange,
-              Colors.green.shade700,
-              tag,
-              list.length,
-            ),
-          ),
-        );
-        if (_collapsedGroups.contains(tag)) continue;
-        for (final e in list) {
-          widgets.add(
+        // 场景卡片列表（缩进一级示层级）
+        for (final tag in scenesOfArc) {
+          final list = sceneGroups[tag]!;
+          final sceneIdx = idxOf(tag);
+          var sceneName = '场景${sceneIdx + 1}';
+          var sceneRange = '';
+          final scenes = state.arcScenes[akStr] ?? [];
+          if (sceneIdx < scenes.length) {
+            sceneName = scenes[sceneIdx].name;
+            sceneRange = scenes[sceneIdx].chapterRange;
+          }
+          inArc.add(
             Padding(
               padding: const EdgeInsets.only(left: 14),
-              child: _buildEntryCard(state, e),
+              child: _groupHeader(
+                '🎬 $sceneName',
+                sceneRange,
+                Colors.green.shade700,
+                tag,
+                list.length,
+              ),
             ),
           );
+          if (_collapsedGroups.contains(tag)) continue;
+          for (final e in list) {
+            inArc.add(
+              Padding(
+                padding: const EdgeInsets.only(left: 14),
+                child: _buildEntryCard(state, e),
+              ),
+            );
+          }
         }
+        inArc.add(const SizedBox(height: 6));
       }
+      widgets.add(
+        Container(
+          margin: const EdgeInsets.only(left: 2, right: 8, top: 4, bottom: 10),
+          decoration: BoxDecoration(
+            border: Border.all(color: Colors.blue.shade700.withOpacity(0.35)),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: inArc,
+          ),
+        ),
+      );
     }
 
     // 全局（🌐）
