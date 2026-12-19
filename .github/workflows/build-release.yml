@@ -103,7 +103,10 @@ jobs:
           $headers = @{ Authorization = "Bearer $env:GH_TOKEN"; Accept = "application/vnd.github+json" }
           try { $release = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases/tags/$tag" -Headers $headers } catch {
             Write-Host "release不存在，创建..."
-            $body = @{ tag_name = $tag; name = $tag } | ConvertTo-Json
+            # v1869：target_commitish锚定本job检出的真实提交——裸tag_name在tag被
+            # 并发转存清场删掉时，GitHub会在默认分支头(main=wipe提交)自动重建
+            # 假tag（v1867更新说明变"wipe"实证）；锚定后即使tag被删也重建在真实提交上
+            $body = @{ tag_name = $tag; name = $tag; target_commitish = "${{ github.sha }}" } | ConvertTo-Json
             # v1415b：创建撞already_exists（双workflow并发/API延迟窗口，v1415实证）→等3秒回查
             try {
               $release = Invoke-RestMethod -Uri "https://api.github.com/repos/${{ github.repository }}/releases" -Method Post -Headers $headers -ContentType "application/json" -Body $body

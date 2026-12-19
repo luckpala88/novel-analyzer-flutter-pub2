@@ -90,7 +90,7 @@ jobs:
           if git -C notes-src rev-parse HEAD >/dev/null 2>&1; then
             git -C notes-src log --format=%s HEAD > /tmp/subs.txt
             # 上一个版本提交（vNNNN：开头）之后的所有提交标题=本版说明，去掉vNNNN：前缀
-            python3 -c "import re; subs=[l.strip() for l in open('/tmp/subs.txt',encoding='utf-8') if l.strip()]; idx=next((i for i,s in enumerate(subs) if i>0 and re.match(r'^v[0-9]+[a-z]?',s)),len(subs)); text='\n'.join(re.sub(r'^v[0-9]+[a-z]?[：:]\s*','',s) for s in subs[:idx])[:1500]; open('/tmp/notes.txt','w',encoding='utf-8').write(text); print('notes chars',len(text))"
+            python3 -c "import re,os; subs=[l.strip() for l in open('/tmp/subs.txt',encoding='utf-8') if l.strip()]; tag=os.environ.get('TAG',''); ver=tag.lstrip('v'); ok=bool(subs) and re.match(r'^v'+re.escape(ver)+r'[a-z]?[：:]', subs[0]); text='\n'.join(re.sub(r'^v[0-9]+[a-z]?[：:]\s*','',s) for s in subs[:next((i for i,s in enumerate(subs) if i>0 and re.match(r'^v[0-9]+[a-z]?',s)),len(subs))])[:1500] if ok else ''; open('/tmp/notes.txt','w',encoding='utf-8').write(text); print('notes chars',len(text),'guard',('PASS' if ok else 'FAIL: HEAD='+subs[0][:40] if subs else 'FAIL: empty'))"
           fi
       - name: Upload to private release
         env:
@@ -203,5 +203,14 @@ jobs:
           git config --global user.email ci@bot && git config --global user.name ci-bot
           git clone -q "https://x-access-token:$TOKEN@github.com/${{ github.repository }}.git" /tmp/mirror
           cd /tmp/mirror && find . -mindepth 1 -maxdepth 1 ! -name '.git' ! -name '.github' -exec rm -rf {} + && git add -A && (git commit -qm "wipe" || echo "无变更") && git push -q origin main
-          for T in $(git tag -l); do git push -q origin :refs/tags/$T; done
+          # v1869：只删版本号<=本次转存tag的tag——此前无差别删全部，会把
+          # 在途新版刚推的tag误杀（v1866转存清场删了v1867的tag，win构建回头
+          # 重建release时GitHub在main头(wipe提交)造出假tag，更新说明变"wipe"）
+          TAGN=$(echo "$TAG" | sed 's/^v//;s/[a-z]*$//')
+          for T in $(git tag -l); do
+            TN=$(echo "$T" | sed 's/^v//;s/[a-z]*$//')
+            if [ -n "$TN" ] && [ "$TN" -le "$TAGN" ] 2>/dev/null; then
+              git push -q origin :refs/tags/$T
+            fi
+          done
           echo "镜像已清空（release+tag+源码）"
