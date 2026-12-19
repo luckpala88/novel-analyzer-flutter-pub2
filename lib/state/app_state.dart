@@ -4093,6 +4093,23 @@ class AppState extends ChangeNotifier {
           }
         }
         apiLog('📦 打包「$bookId」：聊天$chatCount');
+        // v1867：单书体积构成自证——top3文件（TA 15:25问通天之路为什么
+        // 这么大，云端日志直接给答案，不用猜）
+        int fsize(dynamic v) => v is String
+            ? v.length
+            : v is Map
+                ? v.values.fold<int>(0, (a, x) => a + (x?.toString().length ?? 0))
+                : (v?.toString().length ?? 0);
+        final sizes = bookData.entries
+            .map((e) => MapEntry(e.key, fsize(e.value)))
+            .toList()
+          ..sort((a, b) => b.value - a.value);
+        onLog?.call('   体积top：' +
+            sizes
+                .take(3)
+                .map((e) =>
+                    '${e.key} ${(e.value / 1024 / 1024).toStringAsFixed(1)}MB')
+                .join('，'));
         // v1863：单书编码进isolate（最肥的书十几MB，UI线程编会顿）
         final enc = await Isolate.run(() => jsonEncode(bookData));
         onLog?.call('✓ 「$bookId」编好 ${(enc.length / 1024 / 1024).toStringAsFixed(1)}MB');
