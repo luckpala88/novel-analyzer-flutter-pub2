@@ -49,6 +49,8 @@ Future<bool> reconcileAdaptLedger({
     return false;
   }
   wb.adaptLedger['$arcNum'] = {'entities': store.ledger, 'fore': store.fore};
+  // v1868：快照只留最近2份（TA裁决，防worldbook肥大）
+  state.trimAdaptLedger();
   state.saveWorldBook();
   final openCnt = store.fore
       .where((e) => (e['status'] ?? 'open').toString() != 'paid')

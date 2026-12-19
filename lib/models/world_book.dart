@@ -13,6 +13,9 @@ class WBEntry {
   String? arcKey; // 所属弧线
   String? sceneTag; // 所属场景
   String? beatTag; // 所属节拍标记
+  /// v1868：未识别字段原样留存（导入酒馆世界书时ST专有字段如probability/
+  /// group/displayName/extensions等——导出时合并回去，进出不丢）
+  Map<String, dynamic> extra;
 
   WBEntry({
     required this.uid,
@@ -28,7 +31,8 @@ class WBEntry {
     this.arcKey,
     this.sceneTag,
     this.beatTag,
-  });
+    Map<String, dynamic>? extra,
+  }) : extra = extra ?? <String, dynamic>{};
 
   /// 字段归一化：AI返回的key可能是数组（SillyTavern原生格式 ["a","b"]）、
   /// comment/content偶发数组、uid/order是数字——全部容错转成模型字段类型
@@ -63,8 +67,20 @@ class WBEntry {
     return def;
   }
 
+  /// v1868：本模型认得的键——其余键进extra原样留存
+  static const Set<String> _knownKeys = {
+    'uid', 'key', 'keysecondary', 'comment', 'content', 'constant',
+    'selective', 'order', 'position', 'disable', 'arcKey', 'sceneTag',
+    'beatTag', 'extra',
+  };
+
   factory WBEntry.fromJson(Map<String, dynamic> json) {
+    final extra = <String, dynamic>{
+      for (final k in json.keys)
+        if (!_knownKeys.contains(k)) k: json[k],
+    };
     return WBEntry(
+      extra: extra,
       uid: _asStr(json['uid']),
       key: _asStr(json['key']),
       keySecondary: _asStr(json['keysecondary']),
@@ -95,6 +111,7 @@ class WBEntry {
     if (arcKey != null) 'arcKey': arcKey,
     if (sceneTag != null) 'sceneTag': sceneTag,
     if (beatTag != null) 'beatTag': beatTag,
+    if (extra.isNotEmpty) 'extra': extra,
   };
 }
 

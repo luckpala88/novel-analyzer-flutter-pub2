@@ -1456,6 +1456,8 @@ class AppState extends ChangeNotifier {
       } catch (e) {
         worldBook = null;
       }
+      // v1868：存量修剪——改编账本快照只留最近2份（加载时清一次旧累积）
+      trimAdaptLedger();
     } else {
       worldBook = null;
     }
@@ -3126,6 +3128,20 @@ class AppState extends ChangeNotifier {
 
   // ===== v1771：改编账本（改编/续写后世界的实体状态+伏笔，按弧线快照存
   // worldbook.adaptLedger——条目生成后对账滚动，随worldbook.json存盘/同步）=====
+  /// v1868：改编账本快照修剪——只留弧线号最大的2份（TA裁决）
+  void trimAdaptLedger() {
+    final wb = worldBook;
+    if (wb == null || wb.adaptLedger.length <= 2) return;
+    final nums = wb.adaptLedger.keys
+        .map((k) => int.tryParse(k) ?? 0)
+        .toList()
+      ..sort();
+    while (nums.length > 2) {
+      wb.adaptLedger.remove('${nums.removeAt(0)}');
+    }
+    apiLog('📒 改编账本快照已修剪至最近2份');
+  }
+
   /// 某弧线的改编账本快照（该弧线世界书条目必须仍在——条目删了快照即失效）
   Map<String, List<Map<String, dynamic>>>? adaptLedgerAt(int arcNum) {
     final wb = worldBook;

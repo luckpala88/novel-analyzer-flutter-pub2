@@ -15,6 +15,8 @@ import '../utils/v469_style.dart';
 import '../widgets/api_config_panel.dart';
 import '../widgets/v_scroll_bar.dart'; // v771
 import '../services/adapt_ledger.dart';
+import '../services/file_picker_service.dart';
+import '../utils/encoding_detector.dart';
 import '../widgets/v119_ui.dart';
 import '../widgets/arc_parts_view.dart';
 import '../widgets/content_font.dart';
@@ -282,6 +284,10 @@ class _WorldBookPageState extends State<WorldBookPage>
                     onTap: () => _addCustomEntry(state),
                   ),
                   MiniButton(
+                    label: '导入',
+                    onTap: () => _importWorldBook(state),
+                  ),
+                  MiniButton(
                     label: '导出',
                     onTap: () => _exportSillyTavern(state),
                   ),
@@ -370,13 +376,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     );
   }
 
-  /// v468对齐：按 场景组→弧线组→全局 分组渲染
+  /// v1868：两级层级浏览（TA 17:44：像分镜页一样方便——弧线卡展开=该弧线
+  /// 的弧线条目+场景卡片列表，点开场景卡=场景条目）。纯显示层，ST导出走
+  /// entries原数据。折叠键沿用旧ui_state存量（arc_N/tag），重启恢复兼容
   List<Widget> _groupedItems(AppState state, List<WBEntry> entries) {
     final widgets = <Widget>[];
 
-    // 分桶：sceneTag有值=场景组；否则arcKey有值=弧线组；都没有=全局
+    // 分桶：sceneTag有值=场景条目（归到tag首段的弧线下）；
+    // 否则arcKey有值=弧线级条目；都没有=全局
+    final arcEntries = <String, List<WBEntry>>{};
     final sceneGroups = <String, List<WBEntry>>{};
-    final arcGroups = <String, List<WBEntry>>{};
     final globals = <WBEntry>[];
     for (final e in entries) {
       final st = e.sceneTag ?? '';
@@ -384,75 +393,86 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       if (st.isNotEmpty) {
         sceneGroups.putIfAbsent(st, () => []).add(e);
       } else if (ak.isNotEmpty) {
-        arcGroups.putIfAbsent(ak, () => []).add(e);
+        arcEntries.putIfAbsent(ak, () => []).add(e);
       } else {
         globals.add(e);
       }
     }
 
-    // 场景组排序：arcKey数字→sceneIdx数字（sceneTag格式"arcKey_sceneIdx"）
+    // sceneTag格式"arcKey_sceneIdx"
     int arcOf(String tag) => int.tryParse(tag.split('_').first) ?? 0;
     int idxOf(String tag) =>
         tag.split('_').length > 1 ? int.tryParse(tag.split('_').last) ?? 0 : 0;
-    final sortedScenes = sceneGroups.keys.toList()
-      ..sort(
-        (a, b) => arcOf(a) != arcOf(b)
-            ? arcOf(a).compareTo(arcOf(b))
-            : idxOf(a).compareTo(idxOf(b)),
-      );
-    final sortedArcs = arcGroups.keys.toList()
-      ..sort((a, b) => (int.tryParse(a) ?? 0).compareTo(int.tryParse(b) ?? 0));
 
-    // 场景组（🎬）
-    for (final tag in sortedScenes) {
-      final list = sceneGroups[tag]!;
-      final arcKey = tag.split('_').first;
-      final sceneIdx = idxOf(tag);
-      // 从场景名映射取场景名+章节范围（arcScenes里有真名）
-      var sceneName = '场景${sceneIdx + 1}';
-      var chapterRange = '';
-      final scenes = state.arcScenes[arcKey] ?? [];
-      if (sceneIdx < scenes.length) {
-        sceneName = scenes[sceneIdx].name;
-        chapterRange = scenes[sceneIdx].chapterRange;
-      }
-      widgets.add(
-        _groupHeader(
-          '🎬 弧线$arcKey · $sceneName',
-          chapterRange,
-          Colors.green.shade700,
-          tag,
-          list.length,
-        ),
-      );
-      if (!_collapsedGroups.contains(tag)) {
-        for (final e in list) {
-          widgets.add(_buildEntryCard(state, e));
-        }
-      }
+    // 弧线集合=有弧线级条目的弧线 ∪ 有场景条目的弧线
+    final arcNums = <int>{};
+    for (final k in arcEntries.keys) {
+      arcNums.add(int.tryParse(k) ?? 0);
     }
+    for (final t in sceneGroups.keys) {
+      arcNums.add(arcOf(t));
+    }
+    final sortedArcs = arcNums.toList()..sort();
 
-    // 弧线组（📖）
     for (final ak in sortedArcs) {
-      final list = arcGroups[ak]!;
-      // 弧线章节范围
+      final akStr = '$ak';
+      final arcList = arcEntries[akStr] ?? [];
+      final scenesOfArc = sceneGroups.keys
+          .where((t) => arcOf(t) == ak)
+          .toList()
+        ..sort((a, b) => idxOf(a).compareTo(idxOf(b)));
       var chapterRange = '';
       final arc = state.completedArcs
-          .where((a) => a.number.toString() == ak)
+          .where((a) => a.number == ak)
           .firstOrNull;
       if (arc != null) chapterRange = arc.chapterRange;
+      final sceneEntryCnt = scenesOfArc.fold<int>(
+          0, (a, t) => a + (sceneGroups[t]?.length ?? 0));
       widgets.add(
         _groupHeader(
           '📖 弧线$ak',
           chapterRange,
           Colors.blue.shade700,
-          'arc_$ak',
-          list.length,
+          'arc_$akStr',
+          arcList.length + sceneEntryCnt,
         ),
       );
-      if (!_collapsedGroups.contains('arc_$ak')) {
+      if (_collapsedGroups.contains('arc_$akStr')) continue;
+      // 弧线级条目
+      for (final e in arcList) {
+        widgets.add(_buildEntryCard(state, e));
+      }
+      // 场景卡片列表（缩进一级示层级）
+      for (final tag in scenesOfArc) {
+        final list = sceneGroups[tag]!;
+        final sceneIdx = idxOf(tag);
+        var sceneName = '场景${sceneIdx + 1}';
+        var sceneRange = '';
+        final scenes = state.arcScenes[akStr] ?? [];
+        if (sceneIdx < scenes.length) {
+          sceneName = scenes[sceneIdx].name;
+          sceneRange = scenes[sceneIdx].chapterRange;
+        }
+        widgets.add(
+          Padding(
+            padding: const EdgeInsets.only(left: 14),
+            child: _groupHeader(
+              '🎬 $sceneName',
+              sceneRange,
+              Colors.green.shade700,
+              tag,
+              list.length,
+            ),
+          ),
+        );
+        if (_collapsedGroups.contains(tag)) continue;
         for (final e in list) {
-          widgets.add(_buildEntryCard(state, e));
+          widgets.add(
+            Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: _buildEntryCard(state, e),
+            ),
+          );
         }
       }
     }
@@ -1159,6 +1179,53 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
   /// SillyTavern格式导出（v469 exportWorldBookJSON对齐：
   /// 完整字段集vectorized/addMemo/preventRecursion/delayUntilRecursion/canToggle/canToggleOff/characterUUID/extensions、
   /// selective=constant?false:true、keysecondary数组或null、uid数字重排、文件名worldbook_书名_日期.json）
+  /// v1868：世界书导入——兼容酒馆SillyTavern格式（entries为map或list）
+  /// 与本APP自导出的JSON同构，WBEntry.fromJson本就容错key数组/数字uid
+  Future<void> _importWorldBook(AppState state) async {
+    final result = await FilePickerService.pickTextFile();
+    if (result == null) return;
+    try {
+      final bytes = await result.readAsBytes();
+      final text = EncodingDetector.decode(bytes);
+      final data = jsonDecode(text);
+      List<dynamic> list;
+      if (data is Map && data['entries'] is Map) {
+        list = (data['entries'] as Map).values.toList();
+      } else if (data is Map && data['entries'] is List) {
+        list = data['entries'] as List;
+      } else if (data is List) {
+        list = data;
+      } else {
+        throw const FormatException('未找到entries字段');
+      }
+      var n = 0;
+      final ts = DateTime.now().millisecondsSinceEpoch;
+      for (final raw in list) {
+        if (raw is! Map) continue;
+        final e = WBEntry.fromJson(raw.map((k, v) => MapEntry(k.toString(), v)));
+        if (e.content.trim().isEmpty && e.key.trim().isEmpty) continue;
+        // uid防撞：导入条目统一换新前缀
+        e.uid = 'st_${ts}_$n';
+        state.worldBook!.entries[e.uid] = e;
+        n++;
+      }
+      if (n == 0) {
+        throw const FormatException('文件里没有有效条目');
+      }
+      state.saveWorldBook();
+      state.refresh();
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('✓ 已导入 $n 条世界书条目')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('❌ 导入失败：不是有效的世界书JSON（$e）')),
+      );
+    }
+  }
+
   void _exportSillyTavern(AppState state) {
     final wb = state.worldBook;
     if (wb == null || wb.entries.isEmpty) {
@@ -1206,6 +1273,9 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         'characterUUID': null,
         'extensions': <String, dynamic>{},
       };
+      // v1868：导入时留存的ST专有字段合并回去（extra只有模型不认的键，
+      // 直接覆盖导出默认值——进出不丢）
+      e.extra.forEach((k, v) => entries[uid.toString()]![k] = v);
       uid++;
     }
     final data = {
