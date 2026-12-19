@@ -116,6 +116,7 @@ class _AnalysisPageState extends State<AnalysisPage>
   // 展开的场景分镜 key: "arcKey_sceneIdx"（持久化到ui_state，重启恢复）
   Set<String> _expandedShots = {};
   final Set<String> _sceneListOpen = {}; // v1168：场景列表折叠头（分镜页对齐弧线页v1023样式）
+  Set<String> _sceneCardOpen = {}; // v1859：场景卡折叠态（点开场景卡=默认展开分镜）
   // v1020：交手回合块标题行Key表——折叠/展开后锚定视线用
   final Map<String, GlobalKey> _choreoHeaderKeys = {};
   GlobalKey _choreoKey(String k) =>
@@ -150,6 +151,10 @@ class _AnalysisPageState extends State<AnalysisPage>
       if (saved is List) {
         _expandedShots = saved.map((e) => e.toString()).toSet();
       }
+      final savedCard = AppState.instance.uiGet('analysis', 'sceneCardOpen');
+      if (savedCard is List) {
+        _sceneCardOpen = savedCard.map((e) => e.toString()).toSet();
+      }
       _restoredUi = true;
     } catch (_) {
       _restoredUi = true;
@@ -162,6 +167,11 @@ class _AnalysisPageState extends State<AnalysisPage>
       'analysis',
       'expandedShots',
       _expandedShots.toList(),
+    );
+    AppState.instance.uiSet(
+      'analysis',
+      'sceneCardOpen',
+      _sceneCardOpen.toList(),
     );
   }
 
@@ -563,7 +573,13 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
         child: ExpansionTile(
           key: _tileKey('analysis_arc_${arc.number}'),
           onExpansionChanged: (v) {
-            if (v) _scrollTileToTop('analysis_arc_${arc.number}');
+            if (v) {
+              _scrollTileToTop('analysis_arc_${arc.number}');
+              // v1859：展开弧线卡=默认显示场景卡片
+              if (!_sceneListOpen.contains(arcKey)) {
+                setState(() => _sceneListOpen.add(arcKey));
+              }
+            }
           },
           tilePadding: const EdgeInsets.symmetric(horizontal: 12),
           leading: Container(
@@ -909,6 +925,8 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
     final hasShots = shots.isNotEmpty;
     final foldKey = '${arcKey}_$sceneIdx';
     final isExpanded = _expandedShots.contains(foldKey);
+    final cardKey = foldKey; // v1859：场景卡折叠态复用同一键
+    final cardOpen = _sceneCardOpen.contains(cardKey); // v1859
 
     // v1019：场景卡细边框+加大卡间距——场景边界一眼可辨（用户裁决）
     // v1021：边框换金棕（浅灰在米底上看不清）+顶部间距（与上方交手回合块贴死）
@@ -925,8 +943,29 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          // v1859：场景卡默认折叠成标题行——点开场景卡=展开按钮行/概述/分镜（分镜默认展开）
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: () => setState(() {
+              if (_sceneCardOpen.contains(cardKey)) {
+                _sceneCardOpen.remove(cardKey);
+              } else {
+                _sceneCardOpen.add(cardKey);
+                if (hasShots) _expandedShots.add(foldKey); // 点开场景卡=默认展开已拆分镜
+              }
+              _saveUiState();
+            }),
+            child: Row(
             children: [
+              Text(
+                cardOpen ? '▾' : '▸',
+                style: const TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+              const SizedBox(width: 4),
               // 场景N徽章（v469：金棕底白字圆角）
               Container(
                 padding: const EdgeInsets.symmetric(
@@ -983,7 +1022,9 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                 ),
               ),
             ],
+            ),
           ),
+          if (cardOpen) ...[
           // v902：按钮行独立（此前与场景名同Row=名称被挤成竖排，用户截图）
           Wrap(
             spacing: 6,
@@ -1223,6 +1264,7 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                 ),
               ),
             ),
+          ], // v1859：cardOpen块收
         ],
       ),
     );
