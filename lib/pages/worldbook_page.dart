@@ -1088,6 +1088,15 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       final buf = <String>[];
       void flush() {
         if (buf.isEmpty) return;
+        // v1873：人设/角色段→角色卡渲染（名字+字段着色+边框卡）
+        if (currentTitle != null &&
+            (currentTitle!.contains('人设') ||
+                currentTitle!.contains('角色') ||
+                currentTitle!.contains('人物'))) {
+          _personaCards(buf, tailWidgets);
+          buf.clear();
+          return;
+        }
         if (currentTitle != null) {
           final icon =
               iconMap.entries
@@ -1302,6 +1311,133 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       }
     }
     return out;
+  }
+
+  /// v1873：人设段→角色卡列表（TA 23:53：角色名与字段着色+每角色边框卡
+  /// 便于阅读）。"｜"竖条=AI字段分隔符拆行；键=值/键：值键着色值常规
+  void _personaCards(List<String> buf, List<Widget> out) {
+    const keyColor = Color(0xFF0E7490);
+    const nameColor = Color(0xFFB45309);
+    for (final raw in buf) {
+      final line = wbLineFix(raw).trim().replaceAll('｜', '\n');
+      if (line.isEmpty) continue;
+      final isItem = line.startsWith('- ') || line.startsWith('-');
+      final body = isItem ? line.replaceFirst(RegExp(r'^-\s*'), '') : line;
+      if (!isItem) {
+        // 非条目行（段说明等）按普通文本渲染
+        out.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SelectableText.rich(
+              TextSpan(children: V469Style.contentSpans(body, fontSize: 11)),
+            ),
+          ),
+        );
+        continue;
+      }
+      // 首段=角色名，其余=字段行
+      final lines = body.split('\n');
+      final nmEnd = lines.first.indexOf(RegExp(r'[：:=，,]'));
+      final name =
+          nmEnd > 0 ? lines.first.substring(0, nmEnd).trim() : lines.first;
+      final restFirst =
+          nmEnd > 0 ? lines.first.substring(nmEnd + 1).trim() : '';
+      final fieldLines = <String>[
+        if (restFirst.isNotEmpty) restFirst,
+        ...lines.sublist(1),
+      ];
+      final spans = <InlineSpan>[];
+      for (final fl in fieldLines) {
+        final f = fl.trim();
+        if (f.isEmpty) continue;
+        if (spans.isNotEmpty) spans.add(const TextSpan(text: '\n'));
+        final cursor0 = spans.length;
+        // 行内键着色：键=值/键：值（键≤10字不含分隔符）
+        final keyRe = RegExp(r'([^，,\n=：:]{1,10})[=：:]');
+        var cursor = 0;
+        for (final m in keyRe.allMatches(f)) {
+          if (m.start > cursor) {
+            spans.add(
+              TextSpan(
+                text: f.substring(cursor, m.start),
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: V469Style.textSec,
+                  height: 1.5,
+                ),
+              ),
+            );
+          }
+          spans.add(
+            TextSpan(
+              text: '${m.group(1)}：',
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
+                color: V469Style.brighten(keyColor),
+              ),
+            ),
+          );
+          cursor = m.end;
+        }
+        if (cursor < f.length) {
+          spans.add(
+            TextSpan(
+              text: f.substring(cursor),
+              style: TextStyle(
+                fontSize: 11.5,
+                color: V469Style.textSec,
+                height: 1.5,
+              ),
+            ),
+          );
+        }
+        if (spans.length == cursor0) {
+          // 整行没匹配到键——整行普通色
+          spans.add(
+            TextSpan(
+              text: f,
+              style: TextStyle(
+                fontSize: 11.5,
+                color: V469Style.textSec,
+                height: 1.5,
+              ),
+            ),
+          );
+        }
+      }
+      out.add(
+        Container(
+          margin: const EdgeInsets.only(left: 4, top: 4, bottom: 6),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: V469Style.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: V469Style.brighten(keyColor).withOpacity(0.4),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                '👤 $name',
+                style: TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w700,
+                  color: V469Style.brighten(nameColor),
+                ),
+              ),
+              if (spans.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: SelectableText.rich(TextSpan(children: spans)),
+                ),
+            ],
+          ),
+        ),
+      );
+    }
   }
 
   /// 条目内容按场景折叠渲染（独立场景条目/全局条目/无场景块条目用；

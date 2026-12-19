@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 /// 点开=概述+分镜折叠）+零件卡；显示层改动，条目content/导出不受影响
 /// v1869b：概述卡剥"弧线N概述："前缀；零件卡逐行分行
 /// v1872：伏笔大括号键值拆色逐对分行；人设"｜"竖条拆行；功能抽象暗斜体
+/// v1873：人设段→角色卡（👤名字+字段键着色+边框卡）
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final ch in [
@@ -29,7 +30,7 @@ void main() {
         return false;
       });
 
-  testWidgets('弧线条目炸开结构：组头标题+概述卡剥前缀+零件卡逐行+伏笔拆色', (tester) async {
+  testWidgets('弧线炸开+零件卡：伏笔拆色+功能抽象+角色卡', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final st = AppState.instance;
     final wb = WorldBook.fromJson({});
@@ -47,7 +48,8 @@ void main() {
           '伏笔账本：\n'
           '- [种下位置:场景1（坊市） ｜ 内容:玉佩来历 ｜ 预期回报:寻仇]\n'
           '人设：\n'
-          '- 魏索，底层散修 ｜ 定位=主角 ｜ 性格=滑头',
+          '- 魏索，身份=底层散修 ｜ 定位=主角 ｜ 性格=滑头\n'
+          '- 银衫美女，身份=世家女 ｜ 定位=对手',
       arcKey: '1',
       disable: false,
     );
@@ -90,15 +92,29 @@ void main() {
     expect(foreTxt, contains('内容：玉佩来历'));
     expect(foreTxt, contains('预期回报：寻仇'));
     expect(foreTxt.contains('｜'), false, reason: '键值对拆行后不应残留竖条');
-    // v1872：人设"｜"竖条拆行（非表格，AI字段分隔符显示层拆行）
+    // v1872：功能抽象行走暗斜体分支（独立渲染行存在；样式渲染层断言略）
+    expect(rt('功能抽象/Abstract'), findsWidgets);
+    // v1873：人设→角色卡（👤名字卡头+字段键着色+边框容器）
+    expect(find.text('👤 魏索'), findsOneWidget);
+    expect(find.text('👤 银衫美女'), findsOneWidget);
+    final cardFinder = find.byWidgetPredicate((w) {
+      if (w is! Container) return false;
+      final d = w.decoration;
+      return d is BoxDecoration &&
+          d.border != null &&
+          w.child is Column &&
+          (w.child! as Column)
+              .children
+              .any((c) => c is Text && (c.data ?? '').startsWith('👤'));
+    });
+    expect(cardFinder, findsNWidgets(2));
     final persEdit = find.byWidgetPredicate(
-        (w) => w is EditableText && w.controller.text.contains('魏索'));
+        (w) => w is EditableText && w.controller.text.contains('定位'));
     expect(persEdit, findsWidgets);
     final persTxt =
         (tester.widget<EditableText>(persEdit.first)).controller.text;
+    expect(persTxt, contains('定位：主角'));
     expect(persTxt.contains('｜'), false);
-    // v1872：功能抽象行走暗斜体分支（独立渲染行存在；样式渲染层断言略）
-    expect(rt('功能抽象/Abstract'), findsWidgets);
     // 场景卡标题行（折叠态：名称可见）
     expect(find.textContaining('遇袭索赔'), findsOneWidget);
     // 场景卡默认折叠：概述不可见
