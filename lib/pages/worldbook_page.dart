@@ -1115,14 +1115,65 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         // 世界观facts行[系统]标签紫色加粗+功能行缩进灰字（同_buildArcParts）
         final spans = <InlineSpan>[];
         for (final raw in buf) {
-          final t = wbLineFix(raw).trim();
+          // v1872：人设等处的"｜"竖条=AI字段分隔符（非表格）——显示层拆行
+          final t = wbLineFix(raw).trim().replaceAll('｜', '\n');
           if (t.isEmpty) continue;
           final isItem = t.startsWith('- ') || t.startsWith('-');
           final body = isItem ? t.replaceFirst(RegExp(r'^-\s*'), '') : t;
           // v1869b：逐行分行（此前非"- "项不换行连排成一大段——TA截图实锤）
           if (spans.isNotEmpty) spans.add(const TextSpan(text: '\n'));
           final fm = RegExp(r'^\[([^\]]+)\]\s*(.*)$').firstMatch(body);
-          if (fm != null) {
+          // v1872：整条缩在一对方括号里且带键值（伏笔账本行）——键紫粗/
+          // 值米白逐对分行，不再整条通体紫色（TA 22:18截图实锤）
+          final fmInner = (fm?.group(2) ?? '').trim();
+          if (fm != null &&
+              fmInner.isEmpty &&
+              (fm.group(1)!.contains('：') ||
+                  fm.group(1)!.contains(':') ||
+                  fm.group(1)!.contains('\n'))) {
+            final segs = fm.group(1)!.split('\n');
+            for (var gi = 0; gi < segs.length; gi++) {
+              final seg = segs[gi].trim();
+              if (seg.isEmpty) continue;
+              final sm = RegExp(r'^([^：:]{1,12})[：:]\s*(.*)$').firstMatch(seg);
+              if (sm != null) {
+                spans.add(
+                  TextSpan(
+                    text: '${sm.group(1)}：',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFF8B5CF6),
+                    ),
+                  ),
+                );
+                spans.add(
+                  TextSpan(
+                    text: sm.group(2),
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: V469Style.textMain,
+                      height: 1.5,
+                    ),
+                  ),
+                );
+              } else {
+                spans.add(
+                  TextSpan(
+                    text: seg,
+                    style: TextStyle(
+                      fontSize: 11.5,
+                      color: V469Style.textMain,
+                      height: 1.5,
+                    ),
+                  ),
+                );
+              }
+              if (gi < segs.length - 1) {
+                spans.add(const TextSpan(text: '\n'));
+              }
+            }
+          } else if (fm != null) {
             spans.add(
               TextSpan(
                 text: '[${fm.group(1)}] ',
@@ -1139,6 +1190,19 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                 style: TextStyle(
                   fontSize: 11.5,
                   color: V469Style.textSec,
+                  height: 1.5,
+                ),
+              ),
+            );
+          } else if (!isItem && t.startsWith('功能抽象')) {
+            // v1872：功能抽象/Abstract行暗色斜体（TA 22:18：亮度降下来）
+            spans.add(
+              TextSpan(
+                text: t,
+                style: TextStyle(
+                  fontSize: 10.5,
+                  color: V469Style.textSec.withOpacity(0.85),
+                  fontStyle: FontStyle.italic,
                   height: 1.5,
                 ),
               ),
