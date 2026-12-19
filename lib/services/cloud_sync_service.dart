@@ -326,7 +326,9 @@ class CloudSyncService {
       final userId = _extractUserId(_accessToken);
       final pkgSize = jsonData.length;
       final sizeMB = (pkgSize / 1024 / 1024).toStringAsFixed(2);
-      const chunkSize = 5 * 1024 * 1024;
+      // v1860：5M字符标称5MB，但中文1字符=3字节UTF-8，单块实际可达15MB——
+      // 大包（世界书肥）时易撞服务器/中间层体积限制。改2M字符（实际<=6MB）
+      const chunkSize = 2 * 1024 * 1024;
       final totalChunks = (pkgSize / chunkSize).ceil();
       final bucketName = 'sync-data';
       final baseDir = userId;
@@ -355,8 +357,13 @@ class CloudSyncService {
         );
 
         if (resp.statusCode != 200 && resp.statusCode != 201) {
-          onLog?.call('上传块${idx + 1}失败: HTTP ${resp.statusCode}');
-          return '上传失败: 块${idx + 1} HTTP ${resp.statusCode}';
+          // v1860：附服务器返回原文（截200字）与块真实体积——只记HTTP码查不到真因
+          final errBody = resp.body.length > 200
+              ? resp.body.substring(0, 200)
+              : resp.body;
+          onLog?.call('上传块${idx + 1}失败: HTTP ${resp.statusCode} 字符数${chunkStr.length} 实际字节${utf8.encode(chunkStr).length}');
+          onLog?.call('服务器返回: ' + errBody);
+          return '上传失败: 块${idx + 1} HTTP ${resp.statusCode}\n' + errBody;
         }
 
         onLog?.call('✅ 块${idx + 1}完成');
