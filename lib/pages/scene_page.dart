@@ -436,11 +436,12 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                         enabled:
                             !state.sceneStreamBusy && state.chapters.isNotEmpty,
                         child: Text(
+                          // v1875b：文案直白化（TA 05:59：分不清哪个是全部哪个是增量）
                           state.goldenBackfilledUpTo > 0 &&
                                   state.goldenBackfilledUpTo <
                                       state.globalScenes.length
-                              ? '补扫金句（从场景\${state.goldenBackfilledUpTo + 1}增量续跑）'
-                              : '补扫金句（全部\${state.globalScenes.length}个已有场景）',
+                              ? '补扫金句（增量：从场景${state.goldenBackfilledUpTo + 1}接着检，之前的不再检）'
+                              : '补扫金句（增量：从场景1开始检缺金句的场景）',
                           style: const TextStyle(fontSize: 13),
                         ),
                       ),
@@ -448,7 +449,7 @@ Future<void> _iterateBible(AppState state, {required bool rebuild}) => TaskScope
                         value: 'golden_restart',
                         height: 40,
                         child: Text(
-                          '补扫金句（从头重检全部已有场景）',
+                          '补扫金句（从头：全部已有场景重新检一遍）',
                           style: TextStyle(fontSize: 13),
                         ),
                       ),
