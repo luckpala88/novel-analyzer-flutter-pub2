@@ -4151,23 +4151,35 @@ class AppState extends ChangeNotifier {
 
         final bookPath = 'books/$bookId';
 
+        // v1865：逐文件写盘失败留痕——此前单文件OOM失败书仍报"✓已恢复"
+        final failedFiles = <String>[];
         // 标准文件
         bookData.forEach((fname, content) {
           if (fname == '_writings') return;
-          storage.writeFile('$bookPath/$fname', content.toString());
+          if (!storage.writeFile('$bookPath/$fname', content.toString())) {
+            failedFiles.add(fname);
+          }
         });
 
         // 创作文档
         if (bookData.containsKey('_writings')) {
           final writings = bookData['_writings'] as Map<String, dynamic>;
           writings.forEach((fname, content) {
-            storage.writeFile('$bookPath/writings/$fname', content.toString());
+            if (!storage
+                .writeFile('$bookPath/writings/$fname', content.toString())) {
+              failedFiles.add('writings/$fname');
+            }
           });
+        }
+        if (failedFiles.isNotEmpty) {
+          apiLog('⚠️「$bookId」${failedFiles.length}个文件写盘失败：'
+              '${failedFiles.take(3).join('、')}'
+              '${failedFiles.length > 3 ? '…' : ''}');
         }
         // v802：恢复落盘自检——目录与关键文件必须真实存在，否则不计成功并报错
         // v855：bookCount只在自检通过时计数——此前无条件++，写盘全挂也报"恢复成功"（用户实测误导）
         final restored = storage.listFiles(bookPath);
-        if (restored.isEmpty) {
+        if (restored.isEmpty || failedFiles.isNotEmpty) {
           apiLog('❌ 恢复自检失败：「$bookId」目录未创建或为空——'
               '写盘异常：${storage.lastWriteError ?? '未知（见上方❌行）'}。'
               '⚠️ 手动修复：系统设置→应用→网文拆解器→特殊访问权限→所有文件访问→允许，然后重新恢复');

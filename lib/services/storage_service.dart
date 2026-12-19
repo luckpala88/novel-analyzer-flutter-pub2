@@ -375,7 +375,29 @@ class StorageService {
       // 若APP被切后台/杀进程，写一半中断=截断文件（加载时jsonDecode失败
       // 被静默清空=用户"书目消失"事故根因）。rename原子，要么旧要么新
       final tmp = File('${file.path}.tmp');
-      tmp.writeAsStringSync(data, encoding: utf8, flush: true);
+      // v1865：大文件分块编码写入——writeAsStringSync一次性把整串转UTF-8
+      // （整包恢复时内存里已有包串+解码map，再整块转码=OOM，平板恢复
+      // writings.json实测失败）。1M字符一块逐块编码，峰值内存有界；
+      // 块尾是高位代理（emoji等）时多带1字符防切断
+      if (data.length > 2 * 1024 * 1024) {
+        final raf = tmp.openSync(mode: FileMode.write);
+        try {
+          const cs = 1024 * 1024;
+          for (var i = 0; i < data.length; i += cs) {
+            var end = i + cs;
+            if (end < data.length) {
+              final c = data.codeUnitAt(end - 1);
+              if (c >= 0xD800 && c <= 0xDBFF) end++;
+            }
+            if (end > data.length) end = data.length;
+            raf.writeFromSync(utf8.encode(data.substring(i, end)));
+          }
+        } finally {
+          raf.closeSync();
+        }
+      } else {
+        tmp.writeAsStringSync(data, encoding: utf8, flush: true);
+      }
       tmp.renameSync(file.path);
       return true;
     } catch (e) {
