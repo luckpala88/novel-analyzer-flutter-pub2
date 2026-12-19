@@ -4121,7 +4121,11 @@ class AppState extends ChangeNotifier {
     apiLog('📦 打包作家档案：$styleCount');
 
     // v1861：大包jsonEncode挪后台isolate——UI线程编几十MB会冻死
-    return Isolate.run(() => jsonEncode(pkg));
+    // v1862：编码段原本零日志（平板弱CPU编几十MB要1-3分钟，看起来像卡死）
+    onLog?.call('🧮 逐本收集完成，后台编码大包中（无进度，平板约1-3分钟）…');
+    final encoded = await Isolate.run(() => jsonEncode(pkg));
+    onLog?.call('🧮 编码完成（${(encoded.length / 1024 / 1024).toStringAsFixed(1)}MB）');
+    return encoded;
   }
 
   /// 解包云同步数据到本地（对应v318的unpackSyncData）
