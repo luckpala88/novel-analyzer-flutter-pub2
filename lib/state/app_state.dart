@@ -4020,12 +4020,11 @@ class AppState extends ChangeNotifier {
       {String? onlyBook,
       bool includeGlobal = true,
       void Function(String msg)? onLog}) async {
-    final pkg = <String, dynamic>{
-      'version': 1,
-      'timestamp': DateTime.now().millisecondsSinceEpoch,
-      'books': <String, dynamic>{},
-      'global': <String, dynamic>{},
-    };
+    // v1863：不再攒整包map整包编码——平板上整包拷进isolate内存翻倍=isolate
+    // 被系统杀掉后await静默挂死（v1861实测：21本收完永久停在编码段）。
+    // 改逐书在isolate编码，主线程只拼字符串，峰值内存≈成品1份
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final encBooks = <String, String>{};
 
     // 收集所有书目数据
     // v800：书名污染守卫——乱码书名的书跳过（其数据来自被污染的恢复，备份会继续传播）
@@ -4062,7 +4061,21 @@ class AppState extends ChangeNotifier {
       }
 
       if (bookData.isNotEmpty) {
-        (pkg['books'] as Map<String, dynamic>)[bookId] = bookData;
+        // v1689资产自证随逐书打包打（原攒完统一打）
+        final chatRaw = bookData['chat_sessions.json'];
+        var chatCount = '无文件';
+        if (chatRaw != null) {
+          try {
+            chatCount = '${(jsonDecode(chatRaw.toString()) as List).length}会话';
+          } catch (_) {
+            chatCount = '解析失败';
+          }
+        }
+        apiLog('📦 打包「$bookId」：聊天$chatCount');
+        // v1863：单书编码也进isolate（最肥的书十几MB，UI线程编会顿）
+        final enc = await Isolate.run(() => jsonEncode(bookData));
+        encBooks[bookId] = enc;
+        onLog?.call('✓ 「$bookId」编好 ${(enc.length / 1024 / 1024).toStringAsFixed(1)}MB');
       }
       // v1861：让出UI线程，逐书刷新进度
       await Future<void>.delayed(Duration.zero);
@@ -4070,16 +4083,19 @@ class AppState extends ChangeNotifier {
 
     // 收集全局文件
     // v801：本地备份不含global/API设置（用户定稿），仅云同步打包
+    // v1863：books段直接用逐书编码结果拼装
+    final booksJson =
+        encBooks.entries.map((e) => '${jsonEncode(e.key)}:${e.value}').join(',');
     if (!includeGlobal) {
-      // v1861：本地备份小包也走isolate，口径统一
-      return Isolate.run(() => jsonEncode(pkg));
+      return '{"version":1,"timestamp":$ts,"books":{$booksJson}}';
     }
+    final globalMap = <String, dynamic>{};
     final gFiles = storage.listFiles('global');
     for (final fname in gFiles) {
       if (fname.isEmpty) continue;
       final v = storage.readFile('global/$fname');
       if (v != null && v.isNotEmpty) {
-        (pkg['global'] as Map<String, dynamic>)[fname] = v;
+        globalMap[fname] = v;
       }
     }
     // v1688：根目录作家档案补打包——styles.json/writer_style.selected存根目录
@@ -4089,27 +4105,12 @@ class AppState extends ChangeNotifier {
     for (final fn in ['styles.json', 'writer_style.selected']) {
       final v = storage.readFile(fn);
       if (v != null && v.isNotEmpty) {
-        (pkg['global'] as Map<String, dynamic>)[fn] = v;
+        globalMap[fn] = v;
       }
     }
 
-    // v1689：打包资产自证日志——每本书聊天会话数+作家档案条数，上传时终端
-    // 可见（云端刚传的却恢复缺资产时，先看这里：0=没进包，问题在上传端）
-    for (final entry in (pkg['books'] as Map<String, dynamic>).entries) {
-      final bd = entry.value as Map<String, dynamic>;
-      final chatRaw = bd['chat_sessions.json'];
-      var chatCount = '无文件';
-      if (chatRaw != null) {
-        try {
-          chatCount = '${(jsonDecode(chatRaw.toString()) as List).length}会话';
-        } catch (_) {
-          chatCount = '解析失败';
-        }
-      }
-      apiLog('📦 打包「${entry.key}」：聊天$chatCount');
-    }
-    final stylesRaw =
-        (pkg['global'] as Map<String, dynamic>)['styles.json'];
+    // v1689：作家档案自证（书级自证已随逐书打包打）
+    final stylesRaw = globalMap['styles.json'];
     var styleCount = '无文件';
     if (stylesRaw != null) {
       try {
@@ -4120,12 +4121,11 @@ class AppState extends ChangeNotifier {
     }
     apiLog('📦 打包作家档案：$styleCount');
 
-    // v1861：大包jsonEncode挪后台isolate——UI线程编几十MB会冻死
-    // v1862：编码段原本零日志（平板弱CPU编几十MB要1-3分钟，看起来像卡死）
-    onLog?.call('🧮 逐本收集完成，后台编码大包中（无进度，平板约1-3分钟）…');
-    final encoded = await Isolate.run(() => jsonEncode(pkg));
-    onLog?.call('🧮 编码完成（${(encoded.length / 1024 / 1024).toStringAsFixed(1)}MB）');
-    return encoded;
+    // v1863：主线程拼最终串（global段小，直接编；books段逐书已编好）
+    final out =
+        '{"version":1,"timestamp":$ts,"books":{$booksJson},"global":${jsonEncode(globalMap)}}';
+    onLog?.call('🧮 打包完成（${(out.length / 1024 / 1024).toStringAsFixed(1)}MB），开始上传');
+    return out;
   }
 
   /// 解包云同步数据到本地（对应v318的unpackSyncData）
