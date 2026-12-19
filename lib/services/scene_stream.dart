@@ -2059,6 +2059,21 @@ Future<void> runGoldenLineBackfill({
           .replaceAll(RegExp(r'\n?```\s*$'), '')
           .replaceAll(RegExp(r'^【金句】[：:]?\s*'), '')
           .trim();
+      // v1876b：AI常按JSON字符串形态回——剥包裹引号+还原字面\n转义
+      // （TA 06:01截图：金句里字面\n+英文引号残留）。转义还原是传输层
+      // 清理不算改原文，金句本体照抄纪律不变
+      if (line.length >= 2 &&
+          ((line.startsWith('"') && line.endsWith('"')) ||
+              (line.startsWith('\u201c') && line.endsWith('\u201d')) ||
+              (line.startsWith('\u300c') && line.endsWith('\u300d')))) {
+        line = line.substring(1, line.length - 1).trim();
+      }
+      line = line
+          .replaceAll(r'\n', '\n')
+          .replaceAll(r'\"', '"')
+          .replaceAll(r'\u0026', '&')
+          .replaceAll(RegExp(r'\n{3,}'), '\n\n')
+          .trim();
       final noGold = line.isEmpty ||
           line == '无' ||
           line.contains('没有金句') ||
