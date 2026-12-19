@@ -393,7 +393,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     if (scenes.isEmpty) return [_buildEntryCard(state, e)];
     final out = <Widget>[];
     // 概述卡（头部=弧线概述，编辑入口）
-    final hw = _headWidget(b);
+    final hw = _headWidget(b, stripLabel: true);
     out.add(
       Container(
         margin: const EdgeInsets.only(left: 12, right: 8, bottom: 6, top: 6),
@@ -831,8 +831,14 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
   }
 
   /// v1869：头块渲染（弧线概述；orig条目从analysis直取同分镜页）
-  Widget? _headWidget(Map<String, dynamic> b) {
-    final head = b['head'] as List<String>;
+  Widget? _headWidget(Map<String, dynamic> b, {bool stripLabel = false}) {
+    // v1869b：炸开路径卡标题已是"弧线概述"——剥掉正文首行的"弧线N概述："前缀
+    var head = b['head'] as List<String>;
+    if (stripLabel && head.isNotEmpty) {
+      head = List<String>.from(head);
+      head[0] = head[0].replaceFirst(RegExp(r'^[^\u4e00-\u9fa5\n]*弧线\d+概述[：:]\s*'), '');
+      if (head[0].trim().isEmpty) head.removeAt(0);
+    }
     if (head.any((l) => l.trim().isNotEmpty)) {
       // v1296：orig条目弧线概述从analysis数据直取（与分镜页同源）——
       // content里的概述是直写时点快照，弧线重拆/重概述后会过期不同步
@@ -846,8 +852,11 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
             : ((b['origAn'] as ArcAnalysis).arcSummary.trim().isNotEmpty
                 ? (b['origAn'] as ArcAnalysis).arcSummary.trim()
                 : head.join('\n'));
+        final sumTxt = stripLabel
+            ? sum.replaceFirst(RegExp(r'^[^\u4e00-\u9fa5\n]*弧线\d+概述[：:]\s*'), '')
+            : (sum.startsWith('弧线') ? sum : '弧线${b['ak0']}概述：\n$sum');
         headChild = FieldColoredText(
-          text: sum.startsWith('弧线') ? sum : '弧线${b['ak0']}概述：\n$sum',
+          text: sumTxt,
           fontSize: 11,
           height: 1.4,
           baseColor: V469Style.textMain,
@@ -1093,7 +1102,8 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
           if (t.isEmpty) continue;
           final isItem = t.startsWith('- ') || t.startsWith('-');
           final body = isItem ? t.replaceFirst(RegExp(r'^-\s*'), '') : t;
-          if (isItem) spans.add(const TextSpan(text: '\n'));
+          // v1869b：逐行分行（此前非"- "项不换行连排成一大段——TA截图实锤）
+          if (spans.isNotEmpty) spans.add(const TextSpan(text: '\n'));
           final fm = RegExp(r'^\[([^\]]+)\]\s*(.*)$').firstMatch(body);
           if (fm != null) {
             spans.add(

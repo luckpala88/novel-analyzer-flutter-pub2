@@ -9,6 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 /// v1869：世界书页弧线炸开——弧线组头带标题+概述卡+场景卡列表（默认折叠，
 /// 点开=概述+分镜折叠）+零件卡；显示层改动，条目content/导出不受影响
+/// v1869b：概述卡剥"弧线N概述："前缀（卡标题已写）；零件卡逐行分行
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   for (final ch in [
@@ -27,7 +28,7 @@ void main() {
         return false;
       });
 
-  testWidgets('弧线条目炸开结构：组头标题+概述卡+零件卡', (tester) async {
+  testWidgets('弧线条目炸开结构：组头标题+概述卡剥前缀+零件卡逐行', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final st = AppState.instance;
     final wb = WorldBook.fromJson({});
@@ -39,7 +40,8 @@ void main() {
           '场景1：遇袭索赔\n'
           '概述：魏索摆摊被连累索赔巨款。\n'
           '世界观设定：\n'
-          '- 修真界弱肉强食',
+          '- 修真界弱肉强食\n'
+          '[地理体系] 坊市与山岭',
       arcKey: '1',
       disable: false,
     );
@@ -56,7 +58,9 @@ void main() {
     // 概述卡+概述内容
     expect(find.text('📝 弧线概述'), findsOneWidget);
     expect(rt('底层散修觉醒金手指'), findsWidgets);
-    // 零件卡（世界观直显）——先滚到可视区（ListView懒构建）
+    // v1869b：卡标题已是"弧线概述"，正文首行的"弧线1概述："前缀剥掉
+    expect(rt('弧线1概述'), findsNothing);
+    // 零件卡——先滚到可视区（ListView懒构建）
     await tester.scrollUntilVisible(
       find.text('🧩 弧线零件'), 200,
       scrollable: find.byType(Scrollable).first,
@@ -64,6 +68,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('🧩 弧线零件'), findsOneWidget);
     expect(rt('修真界弱肉强食'), findsWidgets);
+    // v1869b：零件卡逐行分行（"- "项与[体系]行之间有换行，不再连排）
+    final tailEdit = find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller.text.contains('弱肉强食'));
+    expect(tailEdit, findsWidgets);
+    final txt = (tester.widget<EditableText>(tailEdit.first)).controller.text;
+    expect(txt, contains('弱肉强食\n[地理体系]'));
     // 场景卡标题行（折叠态：名称可见）
     expect(find.textContaining('遇袭索赔'), findsOneWidget);
     // 场景卡默认折叠：概述不可见
