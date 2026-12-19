@@ -296,6 +296,7 @@ class CloudSyncService {
     String jsonData, {
     void Function(double progress)? onProgress,
     void Function(String msg)? onLog,
+    List<String>? chunks, // v1866：预切块（packageSyncChunks产出），免整包substring
   }) async {
     if (!_loggedIn) return '未登录';
     await _ensureValidToken();
@@ -324,12 +325,13 @@ class CloudSyncService {
     }
     try {
       final userId = _extractUserId(_accessToken);
-      final pkgSize = jsonData.length;
+      final pkgSize =
+          chunks == null ? jsonData.length : chunks.fold<int>(0, (a, c) => a + c.length);
       final sizeMB = (pkgSize / 1024 / 1024).toStringAsFixed(2);
       // v1864：TA定10M字符/块（实际<=30MB，Supabase单文件上限50MB内）——
       // v1860的2M保守值是排查"块太大被拒"时的假设，真凶已定（打包阶段）不再需要
       const chunkSize = 10 * 1024 * 1024;
-      final totalChunks = (pkgSize / chunkSize).ceil();
+      final totalChunks = chunks?.length ?? (pkgSize / chunkSize).ceil();
       final bucketName = 'sync-data';
       final baseDir = userId;
 
@@ -339,7 +341,8 @@ class CloudSyncService {
       for (var idx = 0; idx < totalChunks; idx++) {
         final start = idx * chunkSize;
         final end = (start + chunkSize > pkgSize) ? pkgSize : start + chunkSize;
-        final chunkStr = jsonData.substring(start, end);
+        final chunkStr =
+            chunks != null ? chunks[idx] : jsonData.substring(start, end);
         final chunkPath = '$baseDir/chunk_$idx.json';
         final url = '$_supabaseUrl/storage/v1/object/$bucketName/$chunkPath';
 
@@ -531,10 +534,10 @@ class CloudSyncService {
     final actualMB = (pkgStr.length / 1024 / 1024).toStringAsFixed(2);
     onLog?.call('全部下载完成，共 $actualMB MB');
 
-    try {
-      jsonDecode(pkgStr);
-    } catch (e) {
-      onLog?.call('JSON解析失败: $e');
+    // v1866：撤掉整包jsonDecode纯校验（660M字符全量解码一次只为验格式，
+    // 平板内存白翻倍）——改首尾廉价检查，真解析交给unpackSyncData
+    if (!pkgStr.startsWith('{') || !pkgStr.endsWith('}')) {
+      onLog?.call('JSON解析失败: 首尾不是{...}（块缺失或损坏）');
       return null;
     }
 

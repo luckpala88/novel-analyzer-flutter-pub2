@@ -4009,26 +4009,48 @@ class AppState extends ChangeNotifier {
     return null;
   }
 
-  /// 打包云同步数据（对应v318的packageSyncData）
-  /// 格式：{version:1, timestamp:..., books:{书名:{文件名:内容}}, global:{文件名:内容}}
-  /// v800：[onlyBook] 非空=仅打包该书（本地"备份当前书目"按钮语义保留）
-  /// [includeGlobal] false=不打包global/API配置（v801：本地备份只备书数据）
-  /// v1861：改异步——原同步实现在UI线程打包，书多/世界书肥时长时间冻住UI
-  /// （云同步面板停在"正在上传到云端..."无日志）甚至OOM闪退（平板实测）。
-  /// 逐书打包+让出UI线程出进度，最终jsonEncode放后台isolate跑
-  Future<String> packageSyncData(
-      {String? onlyBook,
-      bool includeGlobal = true,
-      void Function(String msg)? onLog}) async {
-    // v1863：不再攒整包map整包编码——平板上整包拷进isolate内存翻倍=isolate
-    // 被系统杀掉后await静默挂死（v1861实测：21本收完永久停在编码段）。
-    // 改逐书在isolate编码，主线程只拼字符串，峰值内存≈成品1份
+  /// 打包云同步数据为分块列表（v1866）
+  /// 返回按[chunkChars]切好的JSON分块——不再在内存里拼整包串：
+  /// v1864实测22本660M字符，整包join+插值要再拷贝两份，平板直接卡死在
+  /// 编码完成之后。现在逐书编码完即切块释放，内存峰值≈当前书+当前块
+  Future<List<String>> packageSyncChunks({
+    int chunkChars = 10 * 1024 * 1024,
+    String? onlyBook,
+    bool includeGlobal = true,
+    void Function(String msg)? onLog,
+  }) async {
     final ts = DateTime.now().millisecondsSinceEpoch;
-    final encBooks = <String, String>{};
+    final chunks = <String>[];
+    final sb = StringBuffer();
+    var buffered = 0;
+    var totalChars = 0;
+    void flush() {
+      if (buffered > 0) {
+        chunks.add(sb.toString());
+        sb.clear();
+        buffered = 0;
+      }
+    }
 
-    // 收集所有书目数据
-    // v800：书名污染守卫——乱码书名的书跳过（其数据来自被污染的恢复，备份会继续传播）
-    var bookNo = 0; // v1861：逐书进度计数
+    void emit(String s) {
+      sb.write(s);
+      buffered += s.length;
+      totalChars += s.length;
+      if (buffered >= chunkChars) flush();
+    }
+
+    // 超大段（单书编码串可达百M字符）按块切片喂入，切片拷贝有界
+    void emitBig(String s) {
+      for (var i = 0; i < s.length; i += chunkChars) {
+        final end = i + chunkChars > s.length ? s.length : i + chunkChars;
+        emit(s.substring(i, end));
+      }
+    }
+
+    emit('{"version":1,"timestamp":$ts,"books":{');
+    var first = true;
+    // v800：书名污染守卫——乱码书名的书跳过（其数据来自被污染的恢复）
+    var bookNo = 0;
     for (final bookId in bookList) {
       if (bookId.isEmpty) continue;
       if (onlyBook != null && bookId != onlyBook) continue;
@@ -4038,7 +4060,6 @@ class AppState extends ChangeNotifier {
       }
       final bookData = <String, dynamic>{};
       final bookPath = 'books/$bookId';
-      // v1861：逐书进度——打包卡死时能看出停在第几本
       bookNo++;
       onLog?.call('📦 打包中：第$bookNo本「$bookId」');
 
@@ -4061,7 +4082,7 @@ class AppState extends ChangeNotifier {
       }
 
       if (bookData.isNotEmpty) {
-        // v1689资产自证随逐书打包打（原攒完统一打）
+        // v1689资产自证随逐书打包打
         final chatRaw = bookData['chat_sessions.json'];
         var chatCount = '无文件';
         if (chatRaw != null) {
@@ -4072,60 +4093,75 @@ class AppState extends ChangeNotifier {
           }
         }
         apiLog('📦 打包「$bookId」：聊天$chatCount');
-        // v1863：单书编码也进isolate（最肥的书十几MB，UI线程编会顿）
+        // v1863：单书编码进isolate（最肥的书十几MB，UI线程编会顿）
         final enc = await Isolate.run(() => jsonEncode(bookData));
-        encBooks[bookId] = enc;
         onLog?.call('✓ 「$bookId」编好 ${(enc.length / 1024 / 1024).toStringAsFixed(1)}MB');
+        if (!first) emit(',');
+        first = false;
+        emit(jsonEncode(bookId));
+        emit(':');
+        emitBig(enc);
       }
-      // v1861：让出UI线程，逐书刷新进度
+      // 让出UI线程，逐书刷新进度
       await Future<void>.delayed(Duration.zero);
     }
+    emit('}');
 
     // 收集全局文件
     // v801：本地备份不含global/API设置（用户定稿），仅云同步打包
-    // v1863：books段直接用逐书编码结果拼装
-    final booksJson =
-        encBooks.entries.map((e) => '${jsonEncode(e.key)}:${e.value}').join(',');
-    if (!includeGlobal) {
-      return '{"version":1,"timestamp":$ts,"books":{$booksJson}}';
-    }
-    final globalMap = <String, dynamic>{};
-    final gFiles = storage.listFiles('global');
-    for (final fname in gFiles) {
-      if (fname.isEmpty) continue;
-      final v = storage.readFile('global/$fname');
-      if (v != null && v.isNotEmpty) {
-        globalMap[fname] = v;
+    if (includeGlobal) {
+      final globalMap = <String, dynamic>{};
+      final gFiles = storage.listFiles('global');
+      for (final fname in gFiles) {
+        if (fname.isEmpty) continue;
+        final v = storage.readFile('global/$fname');
+        if (v != null && v.isNotEmpty) {
+          globalMap[fname] = v;
+        }
       }
-    }
-    // v1688：根目录作家档案补打包——styles.json/writer_style.selected存根目录
-    // （不带bookPath跨书复用），bookDataFiles挂books/书名/路径读不到=云同步
-    // 自v952起空挂（用户12-03 01:08实测恢复无作家档案）。global段保留原键名，
-    // 旧包无此两键不受影响
-    for (final fn in ['styles.json', 'writer_style.selected']) {
-      final v = storage.readFile(fn);
-      if (v != null && v.isNotEmpty) {
-        globalMap[fn] = v;
+      // v1688：根目录作家档案补打包——styles.json/writer_style.selected存根目录
+      // （不带bookPath跨书复用），bookDataFiles挂books/书名/路径读不到=云同步
+      // 自v952起空挂。global段保留原键名，旧包无此两键不受影响
+      for (final fn in ['styles.json', 'writer_style.selected']) {
+        final v = storage.readFile(fn);
+        if (v != null && v.isNotEmpty) {
+          globalMap[fn] = v;
+        }
       }
+      // v1689：作家档案自证（书级自证已随逐书打包打）
+      final stylesRaw = globalMap['styles.json'];
+      var styleCount = '无文件';
+      if (stylesRaw != null) {
+        try {
+          styleCount = '${(jsonDecode(stylesRaw.toString()) as List).length}个作家';
+        } catch (_) {
+          styleCount = '解析失败';
+        }
+      }
+      apiLog('📦 打包作家档案：$styleCount');
+      // global段小，直接编
+      emit(',"global":');
+      emit(jsonEncode(globalMap));
     }
+    emit('}');
+    flush();
+    onLog?.call(
+        '🧮 打包完成（${(totalChars / 1024 / 1024).toStringAsFixed(1)}MB字符，共${chunks.length}块），开始上传');
+    return chunks;
+  }
 
-    // v1689：作家档案自证（书级自证已随逐书打包打）
-    final stylesRaw = globalMap['styles.json'];
-    var styleCount = '无文件';
-    if (stylesRaw != null) {
-      try {
-        styleCount = '${(jsonDecode(stylesRaw.toString()) as List).length}个作家';
-      } catch (_) {
-        styleCount = '解析失败';
-      }
-    }
-    apiLog('📦 打包作家档案：$styleCount');
-
-    // v1863：主线程拼最终串（global段小，直接编；books段逐书已编好）
-    final out =
-        '{"version":1,"timestamp":$ts,"books":{$booksJson},"global":${jsonEncode(globalMap)}}';
-    onLog?.call('🧮 打包完成（${(out.length / 1024 / 1024).toStringAsFixed(1)}MB），开始上传');
-    return out;
+  /// 打包云同步数据（整串版——本地备份/测试用；云上传链走packageSyncChunks）
+  Future<String> packageSyncData({
+    String? onlyBook,
+    bool includeGlobal = true,
+    void Function(String msg)? onLog,
+  }) async {
+    final chunks = await packageSyncChunks(
+      onlyBook: onlyBook,
+      includeGlobal: includeGlobal,
+      onLog: onLog,
+    );
+    return chunks.join();
   }
 
   /// 解包云同步数据到本地（对应v318的unpackSyncData）
