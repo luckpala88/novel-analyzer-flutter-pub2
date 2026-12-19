@@ -326,9 +326,9 @@ class CloudSyncService {
       final userId = _extractUserId(_accessToken);
       final pkgSize = jsonData.length;
       final sizeMB = (pkgSize / 1024 / 1024).toStringAsFixed(2);
-      // v1860：5M字符标称5MB，但中文1字符=3字节UTF-8，单块实际可达15MB——
-      // 大包（世界书肥）时易撞服务器/中间层体积限制。改2M字符（实际<=6MB）
-      const chunkSize = 2 * 1024 * 1024;
+      // v1864：TA定10M字符/块（实际<=30MB，Supabase单文件上限50MB内）——
+      // v1860的2M保守值是排查"块太大被拒"时的假设，真凶已定（打包阶段）不再需要
+      const chunkSize = 10 * 1024 * 1024;
       final totalChunks = (pkgSize / chunkSize).ceil();
       final bucketName = 'sync-data';
       final baseDir = userId;
