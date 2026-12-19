@@ -398,7 +398,8 @@ class _CloudSyncPanelState extends State<CloudSyncPanel> {
     }
     _setWorking(true, '正在上传到云端...');
     _log('开始打包数据');
-    final json = widget.state.packageSyncData();
+    // v1861：打包异步化（平板大包曾冻死UI停在"正在上传到云端..."）——逐书进度进日志
+    final json = await widget.state.packageSyncData(onLog: (msg) => _log(msg));
     _log('打包完成 (${json.length}字)');
     final result = await widget.state.cloudSync.upload(
       json,

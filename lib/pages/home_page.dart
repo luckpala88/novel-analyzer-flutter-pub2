@@ -1267,7 +1267,7 @@ class _HomePageState extends State<HomePage>
   Future<bool> _doBackup(
     AppState state,
     String filename,
-    String Function() build,
+    Future<String> Function() build,
   ) async {
     // 公共目录模式：先确保运行时存储权限（老手机Android<=9必须，拒绝=写不进去）
     final writable = await state.storage.ensurePublicWritable();
@@ -1283,7 +1283,7 @@ class _HomePageState extends State<HomePage>
       }
       return false;
     }
-    final json = build();
+    final json = await build();
     final path = state.storage.getBackupPath(filename);
     final ok = state.storage.writeFile(path, json);
     if (ok) {

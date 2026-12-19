@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:isolate';
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
@@ -4012,7 +4013,13 @@ class AppState extends ChangeNotifier {
   /// 格式：{version:1, timestamp:..., books:{书名:{文件名:内容}}, global:{文件名:内容}}
   /// v800：[onlyBook] 非空=仅打包该书（本地"备份当前书目"按钮语义保留）
   /// [includeGlobal] false=不打包global/API配置（v801：本地备份只备书数据）
-  String packageSyncData({String? onlyBook, bool includeGlobal = true}) {
+  /// v1861：改异步——原同步实现在UI线程打包，书多/世界书肥时长时间冻住UI
+  /// （云同步面板停在"正在上传到云端..."无日志）甚至OOM闪退（平板实测）。
+  /// 逐书打包+让出UI线程出进度，最终jsonEncode放后台isolate跑
+  Future<String> packageSyncData(
+      {String? onlyBook,
+      bool includeGlobal = true,
+      void Function(String msg)? onLog}) async {
     final pkg = <String, dynamic>{
       'version': 1,
       'timestamp': DateTime.now().millisecondsSinceEpoch,
@@ -4022,6 +4029,7 @@ class AppState extends ChangeNotifier {
 
     // 收集所有书目数据
     // v800：书名污染守卫——乱码书名的书跳过（其数据来自被污染的恢复，备份会继续传播）
+    var bookNo = 0; // v1861：逐书进度计数
     for (final bookId in bookList) {
       if (bookId.isEmpty) continue;
       if (onlyBook != null && bookId != onlyBook) continue;
@@ -4031,6 +4039,9 @@ class AppState extends ChangeNotifier {
       }
       final bookData = <String, dynamic>{};
       final bookPath = 'books/$bookId';
+      // v1861：逐书进度——打包卡死时能看出停在第几本
+      bookNo++;
+      onLog?.call('📦 打包中：第$bookNo本「$bookId」');
 
       // 书目文件
       for (final fn in bookDataFiles) {
@@ -4053,11 +4064,16 @@ class AppState extends ChangeNotifier {
       if (bookData.isNotEmpty) {
         (pkg['books'] as Map<String, dynamic>)[bookId] = bookData;
       }
+      // v1861：让出UI线程，逐书刷新进度
+      await Future<void>.delayed(Duration.zero);
     }
 
     // 收集全局文件
     // v801：本地备份不含global/API设置（用户定稿），仅云同步打包
-    if (!includeGlobal) return jsonEncode(pkg);
+    if (!includeGlobal) {
+      // v1861：本地备份小包也走isolate，口径统一
+      return Isolate.run(() => jsonEncode(pkg));
+    }
     final gFiles = storage.listFiles('global');
     for (final fname in gFiles) {
       if (fname.isEmpty) continue;
@@ -4104,7 +4120,8 @@ class AppState extends ChangeNotifier {
     }
     apiLog('📦 打包作家档案：$styleCount');
 
-    return jsonEncode(pkg);
+    // v1861：大包jsonEncode挪后台isolate——UI线程编几十MB会冻死
+    return Isolate.run(() => jsonEncode(pkg));
   }
 
   /// 解包云同步数据到本地（对应v318的unpackSyncData）

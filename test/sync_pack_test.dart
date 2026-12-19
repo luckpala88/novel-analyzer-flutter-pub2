@@ -43,7 +43,7 @@ void main() {
     st.bookList.add('测试书');
 
     // ---- 打包 ----
-    final pkgStr = st.packageSyncData();
+    final pkgStr = await st.packageSyncData();
     final pkg = jsonDecode(pkgStr) as Map<String, dynamic>;
     final books = pkg['books'] as Map<String, dynamic>;
     final bookData = books['测试书'] as Map<String, dynamic>;
