@@ -55,6 +55,8 @@ class _WorldBookPageState extends State<WorldBookPage>
   Set<String> _collapsedGroups = {};
   // 条目内容按场景折叠分镜明细（默认折叠，点击展开；纯显示层，ST导出走content原文零影响）
   Set<String> _expandedScenes = {};
+  // v1869：场景卡开态（默认折叠，点开=概述+分镜；持久化ui_state）
+  Set<String> _wbSceneOpen = {};
   bool _restoredUi = false;
   // v1045：浏览位置持久化（防抖落盘+启动恢复，无记录默认跳最新=列表底部）
   Timer? _wbScrollTimer;
@@ -130,6 +132,10 @@ class _WorldBookPageState extends State<WorldBookPage>
         if (es is List) {
           _expandedScenes = es.map((e) => e.toString()).toSet();
         }
+        final so = saved['wbSceneOpen'];
+        if (so is List) {
+          _wbSceneOpen = so.map((e) => e.toString()).toSet();
+        }
       }
       _restoredUi = true;
     } catch (_) {
@@ -142,6 +148,7 @@ class _WorldBookPageState extends State<WorldBookPage>
     AppState.instance.uiSet('worldbook', 'uiFold', {
       'collapsedGroups': _collapsedGroups.toList(),
       'expandedScenes': _expandedScenes.toList(),
+      'wbSceneOpen': _wbSceneOpen.toList(),
     });
   }
 
@@ -376,6 +383,220 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     );
   }
 
+  /// v1869：弧线条目炸开——概述卡+场景卡列表+零件卡（TA 20:06：对齐分镜页
+  /// 结构）。纯显示层：条目content/ST导出走entries原数据不受影响；
+  /// 编辑态/无场景块条目回退_buildEntryCard整条卡
+  List<Widget> _arcExploded(AppState state, WBEntry e, String akStr) {
+    if (_editingUid == e.uid) return [_buildEntryCard(state, e)];
+    final b = _parseEntryBlocks(e);
+    final scenes = b['scenes'] as List<Map<String, dynamic>>;
+    if (scenes.isEmpty) return [_buildEntryCard(state, e)];
+    final out = <Widget>[];
+    // 概述卡（头部=弧线概述，编辑入口）
+    final hw = _headWidget(b);
+    out.add(
+      Container(
+        margin: const EdgeInsets.only(left: 12, right: 8, bottom: 6, top: 6),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: V469Style.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: const Color(0xFFB45309).withOpacity(0.35),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                const Text(
+                  '📝 弧线概述',
+                  style: TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: Color(0xFFB45309),
+                  ),
+                ),
+                const Spacer(),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _startEdit(e),
+                  child: Icon(
+                    Icons.edit,
+                    size: 14,
+                    color: V469Style.textSec,
+                  ),
+                ),
+              ],
+            ),
+            if (hw != null) hw,
+          ],
+        ),
+      ),
+    );
+    // 场景卡列表
+    for (var si = 0; si < scenes.length; si++) {
+      out.add(_wbSceneCard(state, e, b, si, scenes[si], akStr));
+    }
+    // 零件卡（尾部：世界观/人设/伏笔账本；orig条目走ArcParts同分镜页）
+    final tw = _tailWidgets(b);
+    if (tw.isNotEmpty) {
+      out.add(
+        Container(
+          margin: const EdgeInsets.only(left: 12, right: 8, bottom: 6),
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: V469Style.surface,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: const Color(0xFFB45309).withOpacity(0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                '🧩 弧线零件',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFFB45309),
+                ),
+              ),
+              ...tw,
+            ],
+          ),
+        ),
+      );
+    }
+    return out;
+  }
+
+  /// v1869：场景卡（分镜页_buildSceneCard同款视觉：▸/▾+场景N徽章+名称+
+  /// 章节范围；点开=场景概述常显+分镜折叠明细）。折叠态持久化ui_state
+  Widget _wbSceneCard(
+    AppState state,
+    WBEntry e,
+    Map<String, dynamic> b,
+    int si,
+    Map sc,
+    String akStr,
+  ) {
+    // 场景头文本："场景N：名称"
+    final hdr = (sc['header'] as String)
+        .replaceFirst('【', '')
+        .replaceFirst(RegExp(r'】$'), '');
+    final hm = RegExp(r'场[景面]?\s*(\d+)\s*[：:】\]]\s*(.*)$').firstMatch(hdr);
+    var name = (hm?.group(2) ?? '').trim();
+    var chapterRange = '';
+    final scenes = state.arcScenes[akStr] ?? [];
+    if (si < scenes.length) {
+      if (name.isEmpty) name = scenes[si].name;
+      chapterRange = scenes[si].chapterRange;
+    }
+    if (name.isEmpty) name = '场景${si + 1}';
+    final sKey = '${b['entryId']}\|$si';
+    final cardKey = 'wbSc_${e.uid}_$si';
+    // v1869：默认折叠（分镜页同款），点开持久化
+    final open = _wbSceneOpen.contains(cardKey);
+    return Padding(
+      padding: const EdgeInsets.only(left: 12),
+      child: Container(
+        margin: const EdgeInsets.only(right: 8, bottom: 12, top: 4),
+        padding: const EdgeInsets.all(8),
+        decoration: BoxDecoration(
+          color: V469Style.surface,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: const Color(0xFFB45309).withOpacity(0.35),
+          ),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: () => setState(() {
+                if (_wbSceneOpen.contains(cardKey)) {
+                  _wbSceneOpen.remove(cardKey);
+                } else {
+                  _wbSceneOpen.add(cardKey);
+                }
+                _saveUiState();
+              }),
+              child: Row(
+                children: [
+                  Text(
+                    open ? '▾' : '▸',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: Color(0xFFB45309),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 7,
+                      vertical: 1.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: V469Style.accent,
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: Text(
+                      '场景${si + 1}',
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 7),
+                  Expanded(
+                    child: Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: name,
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                              color: V469Style.textMain,
+                            ),
+                          ),
+                          if (chapterRange.isNotEmpty)
+                            TextSpan(
+                              text: ' ($chapterRange)',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: V469Style.textMuted,
+                                fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (open)
+              Padding(
+                padding: const EdgeInsets.only(left: 2, top: 4),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: _sceneBodyWidgets(sc, sKey),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
   /// v1868：两级层级浏览（TA 17:44：像分镜页一样方便——弧线卡展开=该弧线
   /// 的弧线条目+场景卡片列表，点开场景卡=场景条目）。纯显示层，ST导出走
   /// entries原数据。折叠键沿用旧ui_state存量（arc_N/tag），重启恢复兼容
@@ -428,9 +649,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       if (arc != null) chapterRange = arc.chapterRange;
       final sceneEntryCnt = scenesOfArc.fold<int>(
           0, (a, t) => a + (sceneGroups[t]?.length ?? 0));
+      // v1869：组头带弧线标题（条目comment=弧线N：标题——炸开后标题
+      // 只在这一处显示，不再出现两个弧线1重复）
+      var arcTitle = '弧线$ak';
+      final firstE = arcList.firstOrNull;
+      if (firstE != null && firstE.comment.trim().isNotEmpty) {
+        arcTitle = firstE.comment.trim();
+      }
       widgets.add(
         _groupHeader(
-          '📖 弧线$ak',
+          '📖 $arcTitle',
           chapterRange,
           Colors.blue.shade700,
           'arc_$akStr',
@@ -438,9 +666,9 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         ),
       );
       if (_collapsedGroups.contains('arc_$akStr')) continue;
-      // 弧线级条目
+      // v1869：弧线级条目炸开——概述卡+场景卡列表+零件卡（分镜页同款结构）
       for (final e in arcList) {
-        widgets.add(_buildEntryCard(state, e));
+        widgets.addAll(_arcExploded(state, e, akStr));
       }
       // 场景卡片列表（缩进一级示层级）
       for (final tag in scenesOfArc) {
@@ -501,7 +729,10 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
   /// 条目内容按场景折叠渲染：
   /// 解析content文本按"场景N："行切块，每块=场景头（常显可点击）+分镜明细（可折叠）
   /// 纯显示层——ST导出用entry.content原文，此处仅渲染拆分
-  Widget _sceneFoldableContent(WBEntry entry) {
+  /// v1869：条目内容切块（头块/场景块s/尾块）——原_sceneFoldableContent的
+  /// 解析段抽出（弧线炸开成概述卡+场景卡+零件卡后与旧整卡渲染共用，
+  /// 防两套解析漂移）
+  Map<String, dynamic> _parseEntryBlocks(WBEntry entry) {
     // v1294：直写条目镜像分镜页——零件区直接用ArcParts.build渲染（用户裁决：
     // 一套组件两处复用，不再维护两套解析渲染导致样式漂移）；content文本仍
     // 写入，只留给ST导出
@@ -526,7 +757,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     // v1303：换行兜底——AI把多段挤成一坨（【标记】前无换行/概述标签后无换行）
     final fixed = displayText
         .replaceAll(RegExp('([^\\n])【'), '\n【')
-        .replaceAll(RegExp('(弧线\\d+概述[：:])(?=[^\\n])'), '\$1\n');
+        .replaceAllMapped(RegExp('(弧线\\d+概述[：:])(?=[^\\n])'), (m) => '${m[1]}\n');
     final lines = fixed.split('\n');
     // 切块：头块 / 场景块s / 尾块
     final head = <String>[];
@@ -588,23 +819,35 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       }
     }
     final entryId = identityHashCode(entry).toString();
-    final widgets = <Widget>[];
-    // 头部（弧线概述等）
+    return {
+      'head': head,
+      'scenes': scenes,
+      'tail': tail,
+      'isOrigEntry': isOrigEntry,
+      'origAn': origAn,
+      'ak0': ak0,
+      'entryId': entryId,
+    };
+  }
+
+  /// v1869：头块渲染（弧线概述；orig条目从analysis直取同分镜页）
+  Widget? _headWidget(Map<String, dynamic> b) {
+    final head = b['head'] as List<String>;
     if (head.any((l) => l.trim().isNotEmpty)) {
       // v1296：orig条目弧线概述从analysis数据直取（与分镜页同源）——
       // content里的概述是直写时点快照，弧线重拆/重概述后会过期不同步
       Widget headChild;
-      if (isOrigEntry && origAn != null) {
+      if (b['isOrigEntry'] == true && b['origAn'] != null) {
         final detail =
-            (origAn.metadata?['arc_summary_detailed']?.toString() ?? '')
+            ((b['origAn'] as ArcAnalysis).metadata?['arc_summary_detailed']?.toString() ?? '')
                 .trim();
         final sum = detail.isNotEmpty
             ? detail
-            : (origAn.arcSummary.trim().isNotEmpty
-                ? origAn.arcSummary.trim()
+            : ((b['origAn'] as ArcAnalysis).arcSummary.trim().isNotEmpty
+                ? (b['origAn'] as ArcAnalysis).arcSummary.trim()
                 : head.join('\n'));
         headChild = FieldColoredText(
-          text: sum.startsWith('弧线') ? sum : '弧线$ak0概述：\n$sum',
+          text: sum.startsWith('弧线') ? sum : '弧线${b['ak0']}概述：\n$sum',
           fontSize: 11,
           height: 1.4,
           baseColor: V469Style.textMain,
@@ -619,24 +862,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
           variant: 'arc',
         );
       }
-      widgets.add(SelectionArea(child: headChild));
+      return SelectionArea(child: headChild);
     }
-    // 场景块
-    for (var si = 0; si < scenes.length; si++) {
-      final sc = scenes[si];
-      final sKey = '$entryId\|$si';
-      final collapsed = !_expandedScenes.contains(sKey);
-      // v509b：分镜N后分隔符可选（逐镜组装的"分镜1"独立行无冒号=此前恒0）
-      final shotCount = (sc['lines'] as List<String>)
-          .where(
-            (l) =>
-                RegExp(r'^[^\u4e00-\u9fa5\n]*分[镜景](头)?\s*\d+\s*[：:】\]]?')
-                    .hasMatch(l.trim()),
-          )
-          .length;
+    return null;
+  }
+
+  /// v1869：场景头标题行（旧整卡内嵌渲染用；场景卡列表用_wbSceneCard）
+  Widget _sceneHeaderWidget(Map sc) {
       // v946：场景头纯标题展示——折叠键拆出去（放分镜区上方独立行，
       // 用户实测：折叠键跟着场景标题挤在一行=标题长时键和计数显示乱）
-      widgets.add(
+    return
         Container(
           margin: const EdgeInsets.only(top: 4),
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 3),
@@ -654,13 +889,27 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
               color: Color(0xFF991B1B),
             ),
           ),
-        ),
-      );
+        );
+  }
+
+  /// v1869：场景块体渲染——概述常显+编排+分镜折叠键+分镜明细
+  /// （v1869从旧整卡抽出，_wbSceneCard与旧_sceneFoldableContent共用）
+  List<Widget> _sceneBodyWidgets(Map sc, String sKey) {
+    final collapsed = !_expandedScenes.contains(sKey);
+    // v509b：分镜N后分隔符可选（逐镜组装的"分镜1"独立行无冒号=此前恒0）
+    final shotCount = (sc['lines'] as List<String>)
+        .where(
+          (l) =>
+            RegExp(r'^[^\u4e00-\u9fa5\n]*分[镜景](头)?\s*\d+\s*[：:】\]]?')
+                    .hasMatch(l.trim()),
+        )
+        .length;
+    final out = <Widget>[];
       // 场景概述（常显，不折叠——对齐分析页：场景头下紧跟概述）
       // v946：标签独立一行+内容换行跟（用户要求：概述改为场景概述）
       final overview = (sc['overviewLines'] as List<String>).join('\n');
       if (overview.isNotEmpty) {
-        widgets.add(
+        out.add(
           Padding(
             padding: const EdgeInsets.only(left: 8, top: 2),
             child: Column(
@@ -692,7 +941,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       // v938/v946：编排段常显+标签独立行内容换行（与概述同格式）
       final choreoTxt = (sc['choreo'] as String?) ?? '';
       if (choreoTxt.isNotEmpty) {
-        widgets.add(
+        out.add(
           Padding(
             padding: const EdgeInsets.only(left: 8, top: 2),
             child: Column(
@@ -722,7 +971,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       }
       // v946：分镜折叠键独立行（分镜1上方——▶/▾+“分镜 N条”标签，点击切换）
       if ((sc['lines'] as List<String>).isNotEmpty) {
-        widgets.add(
+        out.add(
           GestureDetector(
             onTap: () => setState(() {
               collapsed
@@ -764,7 +1013,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       }
       // 分镜明细（展开时）
       if (!collapsed && (sc['lines'] as List<String>).isNotEmpty) {
-        widgets.add(
+        out.add(
           Padding(
             padding: const EdgeInsets.only(left: 8, top: 2),
             child: SelectableText.rich(
@@ -778,7 +1027,13 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
           ),
         );
       }
-    }
+    return out;
+  }
+
+  /// v1869：尾部渲染（弧线零件：世界观/人设/伏笔账本；orig条目走ArcParts）
+  List<Widget> _tailWidgets(Map<String, dynamic> b) {
+    final tail = b['tail'] as List<String>;
+    final out = <Widget>[];
     // 尾部（弧线总结：世界观设定/人设/矛盾冲突/伏笔等，标记行加粗着色对齐分析页样式）
     if (tail.any((l) => l.trim().isNotEmpty)) {
       final tailWidgets = <Widget>[];
@@ -933,18 +1188,18 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       flush();
       // v1294：orig条目镜像分镜页——零件区用ArcParts.build（数据同源），
       // tail文本解析渲染跳过（content文本只留给ST导出）
-      if (isOrigEntry && origAn != null) {
-        widgets.add(
+      if (b['isOrigEntry'] == true && b['origAn'] != null) {
+        out.add(
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
-              children: ArcParts.build(origAn),
+              children: ArcParts.build(b['origAn'] as ArcAnalysis),
             ),
           ),
         );
       } else {
-        widgets.add(
+        out.add(
           Padding(
             padding: const EdgeInsets.only(top: 4),
             child: Column(
@@ -955,11 +1210,28 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         );
       }
     }
+    return out;
+  }
+
+  /// 条目内容按场景折叠渲染（独立场景条目/全局条目/无场景块条目用；
+  /// 弧线级条目已炸开成场景卡列表——_arcExploded）
+  Widget _sceneFoldableContent(WBEntry entry) {
+    final b = _parseEntryBlocks(entry);
+    final scenes = b['scenes'] as List<Map<String, dynamic>>;
+    final widgets = <Widget>[];
+    final hw = _headWidget(b);
+    if (hw != null) widgets.add(hw);
+    for (var si = 0; si < scenes.length; si++) {
+      widgets.add(_sceneHeaderWidget(scenes[si]));
+      widgets.addAll(_sceneBodyWidgets(scenes[si], '${b['entryId']}\|$si'));
+    }
+    widgets.addAll(_tailWidgets(b));
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: widgets,
     );
   }
+
 
   /// 尾部段落标记（场景块结束后的弧线总结：世界观/人设/冲突/伏笔等）
   static final _bareOverviewRe = RegExp(r'^概[述说]\s*[：:]?\s*$'); // v1750

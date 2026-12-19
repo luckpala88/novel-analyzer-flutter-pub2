@@ -1,0 +1,111 @@
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:novel_analyzer/models/world_book.dart';
+import 'package:novel_analyzer/pages/worldbook_page.dart';
+import 'package:novel_analyzer/state/app_state.dart';
+import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+
+/// v1869：世界书页弧线炸开——弧线组头带标题+概述卡+场景卡列表（默认折叠，
+/// 点开=概述+分镜折叠）+零件卡；显示层改动，条目content/导出不受影响
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  for (final ch in [
+    'xyz.luan/audioplayers.global',
+    'xyz.luan/audioplayers.global/events',
+    'xyz.luan/audioplayers',
+  ]) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(MethodChannel(ch), (m) => null);
+  }
+
+  // RichText（FieldColoredText）/EditableText（SelectableText.rich）双覆盖
+  Finder rt(String frag) => find.byWidgetPredicate((w) {
+        if (w is RichText) return w.text.toPlainText().contains(frag);
+        if (w is EditableText) return w.controller.text.contains(frag);
+        return false;
+      });
+
+  testWidgets('弧线条目炸开结构：组头标题+概述卡+零件卡', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final st = AppState.instance;
+    final wb = WorldBook.fromJson({});
+    wb.entries['a1'] = WBEntry(
+      uid: 'a1',
+      key: '弧线1',
+      comment: '弧线1：觉醒金手指并结盟',
+      content: '弧线1概述：底层散修觉醒金手指。\n'
+          '场景1：遇袭索赔\n'
+          '概述：魏索摆摊被连累索赔巨款。\n'
+          '世界观设定：\n'
+          '- 修真界弱肉强食',
+      arcKey: '1',
+      disable: false,
+    );
+    st.worldBook = wb;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: st,
+        child: const MaterialApp(home: WorldBookPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // 组头带弧线标题（原条目comment——炸开后标题只在这一处显示）
+    expect(find.text('📖 弧线1：觉醒金手指并结盟'), findsOneWidget);
+    // 概述卡+概述内容
+    expect(find.text('📝 弧线概述'), findsOneWidget);
+    expect(rt('底层散修觉醒金手指'), findsWidgets);
+    // 零件卡（世界观直显）——先滚到可视区（ListView懒构建）
+    await tester.scrollUntilVisible(
+      find.text('🧩 弧线零件'), 200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('🧩 弧线零件'), findsOneWidget);
+    expect(rt('修真界弱肉强食'), findsWidgets);
+    // 场景卡标题行（折叠态：名称可见）
+    expect(find.textContaining('遇袭索赔'), findsOneWidget);
+    // 场景卡默认折叠：概述不可见
+    expect(rt('摆摊被连累索赔'), findsNothing);
+  });
+
+  testWidgets('点开场景卡=概述常显+分镜折叠，点分镜键=明细展开', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final st = AppState.instance;
+    final wb = WorldBook.fromJson({});
+    wb.entries['a1'] = WBEntry(
+      uid: 'a1',
+      key: '弧线1',
+      comment: '弧线1：觉醒金手指并结盟',
+      content: '弧线1概述：底层散修觉醒金手指。\n'
+          '场景1：遇袭索赔\n'
+          '概述：魏索摆摊被连累索赔巨款。\n'
+          '分镜1：魏索摆摊\n'
+          '分镜2：银衫美女索赔\n',
+      arcKey: '1',
+      disable: false,
+    );
+    st.worldBook = wb;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: st,
+        child: const MaterialApp(home: WorldBookPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // 点开场景卡
+    await tester.tap(find.textContaining('遇袭索赔'));
+    await tester.pumpAndSettle();
+    expect(rt('摆摊被连累索赔'), findsWidgets);
+    expect(find.text('分镜/Shots 2 条'), findsOneWidget);
+    // 分镜明细默认折叠，点键展开（'【分镜2】'=wbLineFix渲染形态，避开概述同名词）
+    expect(rt('【分镜2】'), findsNothing);
+    await tester.tap(find.text('分镜/Shots 2 条'));
+    await tester.pumpAndSettle();
+    expect(rt('【分镜2】'), findsWidgets);
+    // 条目原数据未被显示层改动（ST导出同源）
+    expect(wb.entries['a1']!.content, contains('场景1：遇袭索赔'));
+    expect(wb.entries['a1']!.content, contains('分镜2：银衫美女索赔'));
+  });
+}
