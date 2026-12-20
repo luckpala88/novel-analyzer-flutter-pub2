@@ -36,9 +36,65 @@ const String agentToolDoc = '''
 14. {"tool":"get_shots","args":{"arc":1,"scene":2}} —— 读分镜（只读）：arc=弧线号，scene=该弧线内场景序号。返回该场景全部分镜的field/how/end_text清单。用户说"看某弧线某场景的分镜"用这个；读切片用get_scene
 15. {"tool":"search_content","args":{"keyword":"关键词","field":"all","scope":"scenes"}} —— 内容搜索（只读）。scope="scenes"(默认)=已扫描场景流（48章场景切片+概述）；scope="book"=全书章节库原文（含未扫描章节，返回命中章号+摘录，覆盖1670章全库）。field可选"text"/"summary"/"all"(默认，仅scenes模式)。用户问"哪里提到XX/某情节在第几章/找关于XX的场景"用这个——已扫章节优先搜scenes（有场景定位），未扫内容或全书范围用scope="book"；没命中换同义词再搜
 16. {"tool":"query_help","args":{"topic":"关键词"}} —— 查《功能说明书》（只读）：topic=功能关键词（如"改编""画图""云同步""路径""续写"）；省略topic=返回章节目录。返回1-2个最相关章节全文（含用法+注意点）。用户问"某功能怎么用/要注意什么/文件存哪/和同事解释某功能"时先查手册再回答，答案以手册为准，禁止凭空编造功能细节
-17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2,"layer":"scene"}} —— 改编讨论三件套（只读，v1746；v1821按层分流）：返回该弧线的原著输入+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编设定（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）；layer=原著输入分层（可省：带scene默认scene层=弧线概述+命题链+本场景概述与分镜拍类链；不带scene默认arc层=弧线概述+命题链；layer="shot"=分镜页全文含拍名·主题·扣题·庸笔·妙笔——只有分镜层讨论才需要）。讨论改编、聊改编设定、问"原著这道题怎么换设定写"时先调这个，弧线层讨论别用layer=shot翻分镜笔法
+17. {"tool":"get_adapt_context","args":{"arc":1,"scene":2,"layer":"scene"}} —— 改编讨论
+18. {"tool":"get_writings"} —— 列出已生成正文（只读）：每条=弧线/场景号+场景名+字数+生成模式+版本数+创建时间。用户说"列一下已创作的正文/哪些场景写过了"用这个
+19. {"tool":"get_writing","args":{"arc":1,"scene":2,"full":"0"}} —— 读已生成正文（只读）：arc=弧线号，scene=该弧线内场景序号；默认只回前800字+总字数+分镜结构行摘要，full="1"返回全文。用户说"看看创作的正文/场景N写得怎么样/把某场景正文给我看"用这个；读分析侧切片用get_scene、读原著分镜用get_shots三件套（只读，v1746；v1821按层分流）：返回该弧线的原著输入+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编设定（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）；layer=原著输入分层（可省：带scene默认scene层=弧线概述+命题链+本场景概述与分镜拍类链；不带scene默认arc层=弧线概述+命题链；layer="shot"=分镜页全文含拍名·主题·扣题·庸笔·妙笔——只有分镜层讨论才需要）。讨论改编、聊改编设定、问"原著这道题怎么换设定写"时先调这个，弧线层讨论别用layer=shot翻分镜笔法
 规则：一次只发一个指令，发出后停止等待结果；任务完成后用自然语言汇报结果；用户闲聊时不要发指令；问功能用法/注意点/文件路径时先用query_help查手册再答。
 ''';
+
+/// v1894：列出已生成正文（创作页产出，只读）——TA 18:56：聊天要能查生成的正文
+AgentToolResult _writingsList(AppState state, String tool) {
+  final items = state.writings.values.toList()
+    ..sort((a, b) => ((a.arcKey == '' ? '0' : a.arcKey).padLeft(6, '0') +
+            a.sceneIdx.toString().padLeft(6, '0'))
+        .compareTo((b.arcKey == '' ? '0' : b.arcKey).padLeft(6, '0') +
+            b.sceneIdx.toString().padLeft(6, '0')));
+  if (items.isEmpty) {
+    return AgentToolResult(tool, true, '当前书还没有已生成的正文（创作页产出为空）');
+  }
+  final buf = StringBuffer();
+  buf.writeln('共${items.length}条已生成正文：');
+  for (final w in items) {
+    buf.writeln(
+        '- 弧线${w.arcKey} 场景${w.sceneIdx + 1}「${w.sceneName}」${w.content.length}字'
+        '${w.genMode.isNotEmpty ? '（${w.genMode}）' : ''}'
+        '${w.versions.length > 1 ? ' v1-${w.version}' : ''}'
+        ' key=arc:${w.arcKey},scene:${w.sceneIdx + 1}');
+  }
+  return AgentToolResult(tool, true, buf.toString().trim());
+}
+
+/// v1894：读已生成正文（只读）——默认截断防撑上下文，full="1"全文
+AgentToolResult _writingRead(AppState state, String tool, Map<String, dynamic> args) {
+  final arcNum = int.tryParse('${args['arc'] ?? ''}');
+  final scn = int.tryParse('${args['scene'] ?? ''}');
+  if (arcNum == null || scn == null || scn < 1) {
+    return AgentToolResult(tool, false,
+        '缺arc/scene参数（弧线号与场景号；已生成列表用get_writings查）');
+  }
+  final w = state.writings['${arcNum}_${scn - 1}'];
+  if (w == null) {
+    return AgentToolResult(tool, true,
+        '弧线$arcNum场景$scn没有已生成正文（列表用get_writings查）');
+  }
+  // 结构行（分镜N：…）摘要——AI看结构不占正文截断额度
+  final structLines = w.content
+      .split('\n')
+      .where((l) => RegExp(r'^[^一-龥\n]*分[镜景]\s*\d+\s*[：:]').hasMatch(l.trim()))
+      .toList();
+  final full = '${args['full'] ?? ''}' == '1';
+  final body = full
+      ? w.content
+      : (w.content.length <= 800
+          ? w.content
+          : '${w.content.substring(0, 800)}\n…（全文共${w.content.length}字，full="1"取全文）');
+  return AgentToolResult(tool, true,
+      '弧线$arcNum场景$scn「${w.sceneName}」（${w.chapterRange}）'
+      '${w.genMode.isNotEmpty ? '·${w.genMode}' : ''}·v${w.version}'
+      '${w.draft ? '·草稿' : ''}\n'
+      '${structLines.isNotEmpty ? '结构行：\n${structLines.join('\n')}\n' : ''}'
+      '正文：\n$body');
+}
 
 /// v1746（TA 17:22）：改编讨论三件套——与改编生成侧同一份输入：
 /// ①原著全貌（弧线分镜页全文=buildArcOriginalBlock，三层改编共用那份）
@@ -294,6 +350,10 @@ Future<AgentToolResult> runTool(AppState state, String tool,
           '弧线$an场景$scn「${sc.name}」（${sc.chapterRange}）共${sc.shots.length}个分镜：\n\n$buf');
     case 'get_adapt_context': // v1746：改编讨论三件套
       return _adaptContext(state, tool, args);
+    case 'get_writings': // v1894：列出已生成正文（创作页产出）
+      return _writingsList(state, tool);
+    case 'get_writing': // v1894：读已生成正文
+      return _writingRead(state, tool, args);
     case 'search_content': // v1345：全书内容搜索
       final kw = '${args['keyword'] ?? ''}'.trim();
       if (kw.isEmpty) {
