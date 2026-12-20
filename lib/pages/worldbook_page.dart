@@ -429,6 +429,49 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                     color: V469Style.textSec,
                   ),
                 ),
+                // v1881c：炸开路径补删除入口——v1869炸开渲染替换了原
+                // ExpansionTile条目卡（编辑/删除按钮行没了，TA 12:24
+                // 实测找不到删除）
+                const SizedBox(width: 12),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (dctx) => AlertDialog(
+                        title: const Text('删除该条目？'),
+                        content: Text(e.comment,
+                            style: const TextStyle(fontSize: 12)),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.pop(dctx, false),
+                            child: const Text('取消'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.pop(dctx, true),
+                            child: const Text('删除',
+                                style: TextStyle(color: Colors.red)),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok != true) return;
+                    state.worldBook!.entries.remove(e.uid);
+                    if (e.uid == 'story_bible') {
+                      state.worldBook!.adaptBible = '';
+                    }
+                    if (e.uid == 'original_bible') {
+                      state.worldBook!.originalBible = '';
+                    }
+                    state.saveWorldBook();
+                    state.refresh();
+                  },
+                  child: Icon(
+                    Icons.delete_outline,
+                    size: 14,
+                    color: Colors.red.withOpacity(0.75),
+                  ),
+                ),
               ],
             ),
             if (hw != null) hw,
