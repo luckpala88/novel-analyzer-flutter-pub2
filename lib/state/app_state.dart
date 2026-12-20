@@ -2809,9 +2809,15 @@ class AppState extends ChangeNotifier {
   void saveWritings() {
     notifyListeners();
     final p = storage.bookPath;
-    final data = writings.map((k, v) => MapEntry(k, v.toJson()));
-    _writingsSaveChain = _writingsSaveChain.then((_) async {
-      final encoded = await Isolate.run(() => jsonEncode(data));
+    // v1896b：快照显式新建——Map.map若返回惰性视图会携带this无法发isolate
+    final data = <String, Map<String, dynamic>>{};
+    writings.forEach((k, v) => data[k] = v.toJson());
+    _writingsSaveChain = _writingsSaveChain
+        // v1896b：编码走顶层函数——方法内闭包的上下文链会传递捕获AppState
+        // 实例与chain Future（TA 00:19日志实证：object is unsendable
+        // _Future/AppState），顶层函数上下文无实例即可发送
+        .then((_) => encodeWritingsJson(data))
+        .then((encoded) {
       storage.writeFile('${p}writings.json', encoded);
     }).catchError((Object e) {
       apiLog('⚠ writings保存失败：$e');
@@ -4506,4 +4512,10 @@ List<dynamic> _parseChaptersIsolate(String absPath) {
   final s = utf8.decode(bytes, allowMalformed: true);
   final list = jsonDecode(s) as List;
   return list;
+}
+
+/// v1896b：writings快照编码（顶层函数）——Isolate.run闭包在此创建，上下文
+/// 链只有库级作用域不含AppState实例（方法内闭包会传递捕获实例=不可发送）
+Future<String> encodeWritingsJson(Map<String, Map<String, dynamic>> data) {
+  return Isolate.run(() => jsonEncode(data));
 }
