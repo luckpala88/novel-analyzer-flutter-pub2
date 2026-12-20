@@ -1202,9 +1202,10 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: SingleChildScrollView(
-          child: Column(
-            children: [
+        // v1889：顶行按键栏固定不随内容滚动（TA 16:59：按键栏会滑动）——
+        // 原整页包SingleChildScrollView把按键行也滚走了
+        child: Column(
+          children: [
               // 顶行：高频操作（v210单行紧凑：找问题/二创/预览/刷新/选文件/⚙）
               Padding(
                 padding: const EdgeInsets.fromLTRB(8, 2, 8, 1),
@@ -1234,6 +1235,10 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                   ),
                 ),
               ),
+              Expanded(
+                child: SingleChildScrollView(
+                  child: Column(
+                    children: [
               // 文件列表（可折叠，默认展开；一创/二创筛选）
               // v379b：手动折叠行（替代ExpansionTile——紧凑+点文件自动收起）
               InkWell(
@@ -2013,8 +2018,11 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                 ],
               ),
               // 终端日志已合并到全局底部悬浮胶囊（信息出口合一）
-            ],
-          ),
+                    ],
+                  ),
+                ),
+              ),
+          ],
         ),
       ),
     );
