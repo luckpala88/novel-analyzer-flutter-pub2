@@ -1058,54 +1058,58 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
                   MiniButton(
                     label: '逐镜',
                     primary: state.writingShotByShot,
-                    onTap: () => state.setWritingShotByShot(
-                      !state.writingShotByShot,
-                    ),
+                    // v1895：补本地setState——TA实测notify后顶栏不刷新（要点
+                    // 弧线折叠才见状态变），双保险强制本页重建
+                    onTap: () => setState(() => state.setWritingShotByShot(
+                          !state.writingShotByShot,
+                        )),
                   ),
                   writerStyleButton(context, state), // v952：作家风格选择
                   MiniButton(
                     label: '原范文',
                     primary: state.writingImitateAuthor,
-                    onTap: () => state.setWritingImitateAuthor(
-                      !state.writingImitateAuthor,
-                    ),
+                    onTap: () => setState(() => state.setWritingImitateAuthor(
+                          !state.writingImitateAuthor,
+                        )),
                   ),
                   // v1067：末篇范文（仅续写模式）——范文=场景页最后一个场景正文切片
                   if (state.writingFreeContinue)
                     MiniButton(
                       label: '末篇范文',
                       primary: state.writingLastSceneSample,
-                      onTap: () => state.setWritingLastSceneSample(
-                        !state.writingLastSceneSample,
-                      ),
+                      onTap: () => setState(() =>
+                          state.setWritingLastSceneSample(
+                            !state.writingLastSceneSample,
+                          )),
                     ),
                   MiniButton(
                     label: '防抄',
                     primary: state.writingPlagiarismCheck,
-                    onTap: () => state.setWritingPlagiarismCheck(
-                      !state.writingPlagiarismCheck,
-                    ),
+                    onTap: () => setState(() =>
+                        state.setWritingPlagiarismCheck(
+                          !state.writingPlagiarismCheck,
+                        )),
                   ),
                   MiniButton(
                     label: '校验',
                     primary: state.writingPostCheck,
-                    onTap: () => state.setWritingPostCheck(
-                      !state.writingPostCheck,
-                    ),
+                    onTap: () => setState(() => state.setWritingPostCheck(
+                          !state.writingPostCheck,
+                        )),
                   ),
                   MiniButton(
                     label: '词链',
                     primary: state.writingPromptPreview,
-                    onTap: () => state.setWritingPromptPreview(
-                      !state.writingPromptPreview,
-                    ),
+                    onTap: () => setState(() => state.setWritingPromptPreview(
+                          !state.writingPromptPreview,
+                        )),
                   ),
                   MiniButton(
                     label: '备注模型',
                     primary: state.writingModelNote,
-                    onTap: () => state.setWritingModelNote(
-                      !state.writingModelNote,
-                    ),
+                    onTap: () => setState(() => state.setWritingModelNote(
+                          !state.writingModelNote,
+                        )),
                   ),
                   // v415：清残渣移到第二行（第一行API键被挤出）
                   MiniButton(
@@ -1121,7 +1125,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
                     primary: state.writingFreeContinue
                         ? state.writingXuFree
                         : state.writingFreeMode,
-                    onTap: () {
+                    // v1895：补本地setState双保险（与逐镜/原范文等同批）
+                    onTap: () => setState(() {
                       // v1086：先算新值再set再打日志（原写法set后取反打印的是旧值=日志反了）
                       if (state.writingFreeContinue) {
                         final nv = !state.writingXuFree;
@@ -1132,7 +1137,7 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
                         state.setWritingFreeMode(nv);
                         _addLog('🔀 改编链自由子开关→${nv ? '开（不注入分镜结构）' : '关（沿分镜）'}');
                       }
-                    },
+                    }),
                   ),
                   ],
                 ),
