@@ -390,7 +390,8 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     if (_editingUid == e.uid) return [_buildEntryCard(state, e)];
     final b = _parseEntryBlocks(e);
     final scenes = b['scenes'] as List<Map<String, dynamic>>;
-    if (scenes.isEmpty) return [_buildEntryCard(state, e)];
+    // v1878b：无场景块不再回退整条卡——仍炸开成概述卡+零件卡（只是没有
+    // 场景卡层），与有场景块的条目观感统一（TA 09:33平板实测平铺难读）
     final out = <Widget>[];
     // 概述卡（头部=弧线概述，编辑入口）
     final hw = _headWidget(b, stripLabel: true);
@@ -791,13 +792,26 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     final choreoRe = RegExp(
         // v1218：+"设计"（改编菜单行，原"编排"）
         r'^[^\u4e00-\u9fa5\n]*(弧线内场景|场景内分镜)?(交手回合|编排|设计)(策略)?(——本场景)?(\(Choreo\))?[：:]');
+    // v1878b：无场景块条目也拆块（TA 09:33裁决）——零件段（世界观/人设
+    // /伏笔等）从head分离进tail，炸开渲染=概述卡+零件卡（无场景卡层）。
+    // 注意head阶段排除"概述/弧线概述"标记（那是概述卡本体的行，不是零件）
+    var headInTail = false;
     for (final raw in lines) {
       final t = raw.trim();
       if (sceneRe.hasMatch(t)) {
         scenes.add({'header': t, 'overviewLines': <String>[], 'choreo': '', 'lines': <String>[]});
       } else if (scenes.isEmpty) {
         // 场景前的概述/改编说明进head（条目头部常显）
-        head.add(raw);
+        final isTailMark = _isTailSection(t) &&
+            !RegExp(r'^[^\u4e00-\u9fa5\n]*(弧线\d*概述|概[述说])').hasMatch(t);
+        if (isTailMark) {
+          tail.add(raw);
+          headInTail = true;
+        } else if (headInTail) {
+          tail.add(raw);
+        } else {
+          head.add(raw);
+        }
       } else if (scenes.isNotEmpty) {
         // v1287：概述行+七字段行提取常显（不折进分镜明细）——直写条目场景概述是
         // 七字段多行（【异常】…【内容概述】），旧解析只认概述单行=其余行
@@ -1318,25 +1332,70 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
   void _personaCards(List<String> buf, List<Widget> out) {
     const keyColor = Color(0xFF0E7490);
     const nameColor = Color(0xFFB45309);
+    final keyRe0 = RegExp(r'^[^，,\n=：:]{1,12}[=：:]');
+    // v1878b：先归组——①"- "条目行=老格式单行卡（名字与字段串内多行）；
+    // ②裸名字行+后续"键：值"行=多行块卡（AI直写人设不带"- "，TA 09:33
+    // 平板实测整段漏渲染）；③无名字的键值行=普通文本（如"理想人格：…"）
+    final seq = <List<dynamic>>[]; // [body, isItem]
     for (final raw in buf) {
       final line = wbLineFix(raw).trim().replaceAll('｜', '\n');
       if (line.isEmpty) continue;
       final isItem = line.startsWith('- ') || line.startsWith('-');
       final body = isItem ? line.replaceFirst(RegExp(r'^-\s*'), '') : line;
-      if (!isItem) {
-        // 非条目行（段说明等）按普通文本渲染
-        out.add(
-          Padding(
-            padding: const EdgeInsets.only(top: 2),
-            child: SelectableText.rich(
-              TextSpan(children: V469Style.contentSpans(body, fontSize: 11)),
-            ),
-          ),
-        );
+      seq.add([body, isItem]);
+    }
+    final cards = <List<String>>[];
+    final plains = <String>[];
+    var cur = <String>[];
+    void flushCur() {
+      if (cur.isNotEmpty) cards.add(cur);
+      cur = <String>[];
+    }
+
+    for (var i = 0; i < seq.length; i++) {
+      final body = seq[i][0] as String;
+      final isItem = seq[i][1] as bool;
+      if (isItem) {
+        flushCur();
+        cards.add(body.split('\n'));
         continue;
       }
+      final hasKey = keyRe0.hasMatch(body.split('\n').first);
+      if (hasKey) {
+        if (cur.isNotEmpty) {
+          cur.add(body);
+        } else {
+          plains.add(body);
+        }
+        continue;
+      }
+      // 裸行：下一非条目行带键=名字行开卡，否则普通文本
+      final nextHasKey = i + 1 < seq.length &&
+          !(seq[i + 1][1] as bool) &&
+          keyRe0.hasMatch((seq[i + 1][0] as String).split('\n').first);
+      flushCur();
+      if (nextHasKey) {
+        cur = <String>[body];
+      } else {
+        plains.add(body);
+      }
+    }
+    flushCur();
+
+    // 卡外普通行（段说明等）按普通文本渲染
+    for (final pl in plains) {
+      out.add(
+        Padding(
+          padding: const EdgeInsets.only(top: 2),
+          child: SelectableText.rich(
+            TextSpan(children: V469Style.contentSpans(pl, fontSize: 11)),
+          ),
+        ),
+      );
+    }
+
+    for (final lines in cards) {
       // 首段=角色名，其余=字段行
-      final lines = body.split('\n');
       final nmEnd = lines.first.indexOf(RegExp(r'[：:=，,]'));
       final name =
           nmEnd > 0 ? lines.first.substring(0, nmEnd).trim() : lines.first;

@@ -121,6 +121,78 @@ void main() {
     expect(rt('摆摊被连累索赔'), findsNothing);
   });
 
+  testWidgets('v1878b：无场景块条目也炸开=概述卡+零件卡+多行块人设卡', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final st = AppState.instance;
+    final wb = WorldBook.fromJson({});
+    // 无场景N头的条目（TA 09:33平板实测：直写人设多行块格式）——
+    // 旧行为=整条卡平铺（无🧩弧线零件/无人设卡/名字不着色）
+    wb.entries['a1'] = WBEntry(
+      uid: 'a1',
+      key: '弧线1',
+      comment: '弧线1：觉醒结盟',
+      content: '弧线1概述：底层散修觉醒金手指。\n'
+          '【弧线命题】底层散修靠手艺撬出生路\n'
+          '世界观设定：\n'
+          '- 修真界弱肉强食\n'
+          '人设：\n'
+          '绿袍老头\n'
+          '身份：万年残魂\n'
+          '定位：盟友\n'
+          '银衫美女\n'
+          '身份：世家女修\n'
+          '定位：对手\n',
+      arcKey: '1',
+      disable: false,
+    );
+    st.worldBook = wb;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: st,
+        child: const MaterialApp(home: WorldBookPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    // 不再回退整条卡：组头+概述卡仍在
+    expect(find.text('📖 弧线1：觉醒结盟'), findsOneWidget);
+    expect(find.text('📝 弧线概述'), findsOneWidget);
+    expect(rt('底层散修靠手艺撬出生路'), findsWidgets);
+    // 零件卡区存在（无场景卡层）
+    await tester.scrollUntilVisible(
+      find.text('🧩 弧线零件'), 200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('🧩 弧线零件'), findsOneWidget);
+    expect(rt('修真界弱肉强食'), findsWidgets);
+    // 多行块人设→角色卡（裸名字行进卡头，不再漏成普通文本）
+    expect(find.text('👤 绿袍老头'), findsOneWidget);
+    expect(find.text('👤 银衫美女'), findsOneWidget);
+    final persEdit = find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller.text.contains('万年残魂'));
+    expect(persEdit, findsWidgets);
+    final persTxt =
+        (tester.widget<EditableText>(persEdit.first)).controller.text;
+    expect(persTxt, contains('身份：万年残魂'));
+    expect(persTxt, contains('定位：盟友'));
+    // 两个角色字段不串卡
+    expect(persTxt.contains('世家女修'), false);
+    // 角色卡带边框（与人设行普通渲染区分）
+    final cardFinder = find.byWidgetPredicate((w) {
+      if (w is! Container) return false;
+      final d = w.decoration;
+      return d is BoxDecoration &&
+          d.border != null &&
+          w.child is Column &&
+          (w.child! as Column)
+              .children
+              .any((c) => c is Text && (c.data ?? '').startsWith('👤'));
+    });
+    expect(cardFinder, findsNWidgets(2));
+    // 条目原数据不受显示层影响
+    expect(wb.entries['a1']!.content, contains('绿袍老头\n身份：万年残魂'));
+  });
+
   testWidgets('点开场景卡=概述常显+分镜折叠，点分镜键=明细展开', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final st = AppState.instance;
