@@ -338,6 +338,31 @@ class _AdaptPageState extends State<AdaptPage>
   }
 
   /// 分镜填充结果替换弧线条目里的场景si块
+  // v1886b：场景字段行正则（与世界书页渲染sceneFieldRe同名单）
+  static final RegExp _sceneFieldLineRe = RegExp(
+    r'^[^\u4e00-\u9fa5\n]*【(命题|虐点|目标|希望|爽点|金句|看点|诉求|场景主题|弧线命题|弧线主题|异常|开场|场景基调|情节概述|事件经过|事件链|目标动机|情节思路|外在期望|深层动机|压力阶梯|隐藏信息|B故事补偿|推进驱动|内容概述)】',
+  );
+
+  /// v1886b：抓场景块概述段——概述：行+紧跟的字段行（多行五字段概述段）
+  String? _captureSummaryBlock(String block) {
+    final lines = block.split('\n');
+    final idx = lines
+        .indexWhere((l) => RegExp(r'^概[述说][：:]').hasMatch(l.trim()));
+    if (idx < 0) return null;
+    final out = <String>[lines[idx].trim()];
+    for (var i = idx + 1; i < lines.length; i++) {
+      final t = lines[i].trim();
+      // 空行跳过不中断——AI偶发字段间夹空行，遇首个非字段实文行即止
+      if (t.isEmpty) continue;
+      if (_sceneFieldLineRe.hasMatch(t)) {
+        out.add(t);
+      } else {
+        break;
+      }
+    }
+    return out.join('\n');
+  }
+
   bool _replaceSceneBlockInArcEntry(
     AppState state,
     String arcKey,
@@ -374,10 +399,11 @@ class _AdaptPageState extends State<AdaptPage>
     final tail = content.substring(end);
     // 保留旧场景块的概述行（阶段B框架产物；分镜填充输出不带概述）
     final oldBlock = content.substring(thisMatch.start, end);
-    final oldSummary = RegExp(
-      r'^概[述说][：:].*$',
-      multiLine: true,
-    ).firstMatch(oldBlock)?.group(0);
+    // 保留旧场景块概述段（阶段B框架产物）——v1886b：整段保留（概述：行
+    // +紧跟的字段行【命题】【虐点】…【情节概述】多行概述段）。v239时代
+    // 只抓概述：单行，v1885五字段概述段在分镜合并时被清掉（TA 15:15
+    // 实测：生成分镜后字段全没了）
+    final oldSummary = _captureSummaryBlock(oldBlock);
     // 保留旧场景头的章节范围后缀（阶段B标题带"（第X-Y章）"，分镜填充输出不带）
     // v241：旧头可能带包裹引号（"场景1：xxx"）——容忍引号前缀+剥引号
     final oldHeaderLine = _stripWrapQuotes(
