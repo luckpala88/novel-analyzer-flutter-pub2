@@ -3615,6 +3615,13 @@ class AppState extends ChangeNotifier {
       }
       if (globalFiles.isNotEmpty) data['_global_files'] = globalFiles;
     }
+    // v1893：根目录朱雀Key补打包（zhuque.key此前不在名单=恢复即丢）
+    for (final fn in ['zhuque.key']) {
+      final v = storage.readFile(fn);
+      if (v != null && v.isNotEmpty) {
+        (data['_global_files'] ??= <String, dynamic>{})[fn] = v;
+      }
+    }
     // v1688：根目录作家档案（styles.json/writer_style.selected）补进_global_files
     // ——存根目录不带bookPath，books/书名/清单读不到（v952空挂同云同步）
     for (final fn in ['styles.json', 'writer_style.selected']) {
@@ -4174,6 +4181,14 @@ class AppState extends ChangeNotifier {
           globalMap[fname] = v;
         }
       }
+      // v1893：根目录资产补打包——朱雀Key随v1688同款机制入包
+      // （zhuque.key存根目录，此前不在名单=卸载重装/恢复即丢，TA实测）
+      for (final fn in ['zhuque.key']) {
+        final v = storage.readFile(fn);
+        if (v != null && v.isNotEmpty) {
+          globalMap[fn] = v;
+        }
+      }
       // v1688：根目录作家档案补打包——styles.json/writer_style.selected存根目录
       // （不带bookPath跨书复用），bookDataFiles挂books/书名/路径读不到=云同步
       // 自v952起空挂。global段保留原键名，旧包无此两键不受影响
@@ -4286,7 +4301,8 @@ class AppState extends ChangeNotifier {
       final globalFiles = pkg['global'] as Map<String, dynamic>? ?? {};
       // v1688：根目录作家档案（styles.json/writer_style.selected）写回根目录
       // 而非global/子目录——与loadStyleProfiles/setWriterStyle读写路径一致
-      final rootFiles = ['styles.json', 'writer_style.selected'];
+      // v1893：朱雀Key同款特判写回根目录
+      final rootFiles = ['styles.json', 'writer_style.selected', 'zhuque.key'];
       globalFiles.forEach((fname, content) {
         final dest = rootFiles.contains(fname) ? fname : 'global/$fname';
         storage.writeFile(dest, content.toString());
@@ -4295,6 +4311,8 @@ class AppState extends ChangeNotifier {
       loadStyleProfiles();
       selectedWriterStyle =
           storage.readFile('writer_style.selected') ?? '';
+      // v1893：恢复后重读朱雀Key进内存
+      zhuqueKey = storage.readFile('zhuque.key') ?? '';
       // 云同步恢复后同步双写API配置到SharedPreferences（防丢）
       for (final section in [
         'main',
@@ -4351,7 +4369,7 @@ class AppState extends ChangeNotifier {
       if (data.containsKey('_global_files')) {
         final globalFiles = data['_global_files'] as Map<String, dynamic>;
         // v1688：根目录作家档案写回根目录（与云同步unpack同款特判）
-        final rootFiles = ['styles.json', 'writer_style.selected'];
+        final rootFiles = ['styles.json', 'writer_style.selected', 'zhuque.key'];
         globalFiles.forEach((fname, content) {
           final dest = rootFiles.contains(fname) ? fname : 'global/$fname';
           storage.writeFile(dest, content.toString());
@@ -4359,6 +4377,8 @@ class AppState extends ChangeNotifier {
         loadStyleProfiles();
         selectedWriterStyle =
             storage.readFile('writer_style.selected') ?? '';
+        // v1893：恢复后重读朱雀Key进内存
+        zhuqueKey = storage.readFile('zhuque.key') ?? '';
         // 恢复后同步双写到SharedPreferences（API配置防丢）
         for (final section in [
           'main',
