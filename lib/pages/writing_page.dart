@@ -4505,6 +4505,24 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
       ],
     );
 
+    // v1892：交叉重排（TA 17:38：先显示分镜再显示正文）——正文段一律
+    // 先扣进heldProse，等本镜分镜卡输出后紧跟其后（任何原始顺序都归一
+    // 成"卡→正文"交叉）；概述行豁免直出（场景头区不属于任何镜）
+    final heldProse = <Widget>[];
+    void flushShotUnit() {
+      if (pendingShotBox != null) {
+        widgets.add(
+          _shotBlockCard([...pendingShotBox!, shotButtons(pendingShotIdx)]),
+        );
+        pendingShotBox = null;
+        pendingShotIdx = -1;
+      }
+      if (heldProse.isNotEmpty) {
+        widgets.addAll(heldProse);
+        heldProse.clear();
+      }
+    }
+
     for (final raw in text2.split('\n')) {
       final t = raw.trim();
       if (t.isEmpty) {
@@ -4541,6 +4559,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
       final sc = RegExp(r'^[^\u4e00-\u9fa5\n]*场[景面]\s*(\d+)\s*[：:]\s*(.+)')
           .firstMatch(t);
       if (sc != null) {
+        flushShotUnit(); // v1892：场景边界闭合上一镜（卡+扣住的正文）
         var name = sc.group(2) ?? '';
         var range = '';
         final cm = RegExp(r'[（(]([^）)]+)[）)]\s*$').firstMatch(name);
@@ -4590,13 +4609,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
           .firstMatch(t);
       if (sh != null) {
         // 上一镜打包输出（下一分镜紧跟无正文段的情况）
-        if (pendingShotBox != null) {
-          widgets.add(
-            _shotBlockCard([...pendingShotBox!, shotButtons(pendingShotIdx)]),
-          );
-          pendingShotBox = null;
-          pendingShotIdx = -1;
-        }
+        // v1892：flushShotUnit同时吐出扣住的正文——卡在前正文在后
+        flushShotUnit();
         shotCount++;
         if (shotCount == 1) {
           widgets.add(
@@ -4614,6 +4628,16 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
         }
         final rest = sh.group(2) ?? '';
         // v153新格式：分镜N：独立行（rest空）；有内容=AI没按格式，纯文本展示
+        // v1892：一行制维度段拆行——｜后跟维度标签的段各占一行
+        // （竖条分隔改换行显示，TA 17:38）
+        final dimSegRe = RegExp(
+          '｜\\s*(?=(主题|扣题|庸笔|妙笔|焦点|镜头类型|镜头子类型|视角|投放信息|'
+          '作者意图|意图|转场手法|转场|篇幅|文笔节奏|语感锚|语感|笔墨配额|笔墨|'
+          '功能抽象|叙事功能|段落|文风|手法|Trick|内容|关键词|条目)[：:])',
+        );
+        final dimSegs = rest.isEmpty
+            ? <String>[]
+            : rest.split(dimSegRe);
         final inline = <InlineSpan>[
           TextSpan(
             text: '【分镜${sh.group(1) ?? shotCount}】',
@@ -4624,9 +4648,12 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
             ),
           ),
         ];
-        if (rest.trim().isNotEmpty) {
+        if (dimSegs.isNotEmpty && dimSegs.first.trim().isNotEmpty) {
           inline.add(
-            TextSpan(text: ' $rest', style: TextStyle(fontSize: shotFs)),
+            TextSpan(
+              text: ' ${dimSegs.first.trim()}',
+              style: TextStyle(fontSize: shotFs),
+            ),
           );
         }
         // 单分镜操作区：编辑态=整块TextField；浏览态=分镜卡+按钮行
@@ -4710,6 +4737,13 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
             child: Text.rich(TextSpan(children: inline)),
           ),
         ];
+        // v1892：一行制维度段各自成行（图标+色标，与世界书分镜区同款）
+        for (var di = 1; di < dimSegs.length; di++) {
+          final seg = dimSegs[di].trim();
+          if (seg.isNotEmpty) {
+            pendingShotBox!.add(_oneLineDimRow(seg, shotFs));
+          }
+        }
         pendingShotIdx = shotCount - 1;
         continue;
       }
@@ -4731,14 +4765,9 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
       if (fld != null &&
           !isStyleDim &&
           TextCleaner.dimValuePolluted(fld.group(3) ?? '')) {
-        // 污染行：flush维度卡，剥标签的正文按正文段渲染（正文不再被吞）
-        if (pendingShotBox != null) {
-          widgets.add(
-            _shotBlockCard([...pendingShotBox!, shotButtons(pendingShotIdx)]),
-          );
-          pendingShotBox = null;
-        }
-        widgets.add(
+        // 污染行：剥标签的正文按正文段渲染（正文不再被吞）
+        // v1892：扣进heldProse等本镜卡输出后紧跟
+        heldProse.add(
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
             child: Text(
@@ -4839,7 +4868,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
           // v1225：朱雀着色（行级文本匹配）
           final zc = _zhuqueLineColor(
               raw2, _viewerKey == null ? null : _zhuqueResults[_viewerKey]);
-          widgets.add(
+          heldProse.add(
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
               child: Text(
@@ -4858,14 +4887,27 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
           continue;
         }
       }
-      if (pendingShotBox != null) {
+      // v1892：概述行=场景头区数据直出；其余正文段扣住等本镜卡
+      if (t.startsWith('概述')) {
+        flushShotUnit();
         widgets.add(
-          _shotBlockCard([...pendingShotBox!, shotButtons(pendingShotIdx)]),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+            child: Text(
+              raw,
+              style: TextStyle(
+                fontSize: fontSize,
+                height: 1.8,
+                color: V469Style.draftBodyFg,
+                textBaseline: TextBaseline.ideographic,
+              ),
+              textAlign: TextAlign.justify,
+            ),
+          ),
         );
-        pendingShotBox = null;
-        pendingShotIdx = -1;
+        continue;
       }
-      widgets.add(
+      heldProse.add(
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
           child: Text(
@@ -4884,17 +4926,67 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
         ),
       );
     }
-    // 尾部分镜没有后续正文段：打包输出
-    if (pendingShotBox != null) {
-      widgets.add(
-        _shotBlockCard([...pendingShotBox!, shotButtons(pendingShotIdx)]),
-      );
-      pendingShotBox = null;
-    }
+    // 尾部分镜没有后续正文段：打包输出（v1892：含扣住的正文）
+    flushShotUnit();
     return widgets;
   }
 
   /// 分镜块卡片：全部信息（分镜头行+维度行）合成一个浅蓝容器（按钮由收集器内联）
+  /// v1892：一行制分镜维度段拆行渲染——图标+色标+值（竖条改换行显示）
+  Widget _oneLineDimRow(String seg, double fs) {
+    final m = RegExp('^([^：:]{1,14})[：:]\\s*(.*)\$').firstMatch(seg);
+    final label = (m?.group(1) ?? seg).trim();
+    final val = (m?.group(2) ?? '').trim();
+    final (icon, color) = switch (label) {
+      '主题' => ('🧭', const Color(0xFF0F766E)),
+      '扣题' => ('🎯', const Color(0xFF1E40AF)),
+      '庸笔' => ('🪨', const Color(0xFF475569)),
+      '妙笔' => ('✨', const Color(0xFFB45309)),
+      '焦点' => ('🎯', const Color(0xFF1E40AF)),
+      '镜头类型' || '镜头子类型' => ('🎬', const Color(0xFF475569)),
+      '视角' => ('👁', const Color(0xFF3730A3)),
+      '投放信息' || '投放' => ('📋', const Color(0xFF475569)),
+      '作者意图' || '意图' => ('💡', const Color(0xFF92400E)),
+      '转场手法' || '转场' => ('✂️', const Color(0xFF0F766E)),
+      '篇幅' => ('📏', const Color(0xFF7C3AED)),
+      '文笔节奏' => ('✍', const Color(0xFFDB2777)),
+      '语感' || '语感锚' => ('🎙', const Color(0xFFB45309)),
+      '笔墨' || '笔墨配额' => ('🖌', const Color(0xFF0369A1)),
+      '功能抽象' => ('🧩', const Color(0xFF0F766E)),
+      '文风' => ('📊', const Color(0xFF6D28D9)),
+      '手法' || 'Trick' => ('🎭', const Color(0xFF9D174D)),
+      _ => ('▸', V469Style.textSec),
+    };
+    return Padding(
+      padding: const EdgeInsets.only(left: 8, top: 1, bottom: 1),
+      child: Text.rich(
+        TextSpan(
+          children: [
+            TextSpan(
+              text: '$icon ',
+              style: TextStyle(
+                fontSize: fs,
+                color: V469Style.brighten(color),
+              ),
+            ),
+            TextSpan(
+              text: '$label：',
+              style: TextStyle(
+                fontSize: fs,
+                color: V469Style.brighten(color),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            TextSpan(
+              text: val,
+              style: TextStyle(fontSize: fs, color: V469Style.textSec),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _shotBlockCard(List<Widget> children) {
     return Container(
       margin: const EdgeInsets.symmetric(vertical: 3),
