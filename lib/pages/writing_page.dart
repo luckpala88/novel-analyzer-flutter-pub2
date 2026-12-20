@@ -4403,6 +4403,9 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
     WritingItem? item,
     AppState? appState,
   }) {
+    // v1890：分镜区文字随查看字号缩放——分镜文字=正文字号-1（TA 17:03：
+    // 草稿页A-/A+只放大了正文段，分镜卡/维度行全是硬编码字号不动）
+    final shotFs = fontSize - 1;
     // v267：渲染层归一化降级为显示级修复——v256把全量语义归一化放进
     // 渲染层是分层错误：续行合并会撤销用户编辑加的换行（用户手动拆
     // 粘连行保存→渲染归一化把它合并回去=编辑白做"还是属于分镜内容"，
@@ -4597,11 +4600,14 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
         shotCount++;
         if (shotCount == 1) {
           widgets.add(
-            const Padding(
-              padding: EdgeInsets.only(top: 6, bottom: 3),
+            Padding(
+              padding: const EdgeInsets.only(top: 6, bottom: 3),
               child: Text(
                 '📷 叙事分镜',
-                style: TextStyle(fontSize: 11, color: Color(0xFF64748B)),
+                style: TextStyle(
+                  fontSize: shotFs - 1,
+                  color: const Color(0xFF64748B),
+                ),
               ),
             ),
           );
@@ -4612,7 +4618,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
           TextSpan(
             text: '【分镜${sh.group(1) ?? shotCount}】',
             style: TextStyle(
-              fontSize: 11,
+              fontSize: shotFs,
               fontWeight: FontWeight.w700,
               color: V469Style.shotBadgeFg,
             ),
@@ -4620,7 +4626,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
         ];
         if (rest.trim().isNotEmpty) {
           inline.add(
-            TextSpan(text: ' $rest', style: const TextStyle(fontSize: 11.5)),
+            TextSpan(text: ' $rest', style: TextStyle(fontSize: shotFs)),
           );
         }
         // 单分镜操作区：编辑态=整块TextField；浏览态=分镜卡+按钮行
@@ -4641,14 +4647,14 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                 children: [
                   Text(
                     '编辑分镜（首行=分镜头，随后维度行；保存时结构写回世界书）',
-                    style: TextStyle(fontSize: 10, color: V469Style.textMuted),
+                    style: TextStyle(fontSize: shotFs - 1, color: V469Style.textMuted),
                   ),
                   const SizedBox(height: 4),
                   TextField(
                     controller: _shotEditCtrl,
                     maxLines: null,
                     minLines: 4,
-                    style: const TextStyle(fontSize: 12, height: 1.5),
+                    style: TextStyle(fontSize: shotFs, height: 1.5),
                     decoration: const InputDecoration(
                       isDense: true,
                       border: OutlineInputBorder(),
@@ -4677,9 +4683,9 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                       ),
                       TextButton(
                         onPressed: () => setState(() => _shotEditKey = null),
-                        child: const Text(
+                        child: Text(
                           '✕取消',
-                          style: TextStyle(fontSize: 12),
+                          style: TextStyle(fontSize: shotFs),
                         ),
                       ),
                     ],
@@ -4797,7 +4803,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                   TextSpan(
                     text: '$icon ',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: shotFs,
                       color: color,
                       fontWeight: FontWeight.w700,
                     ),
@@ -4805,7 +4811,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                   TextSpan(
                     text: '$enLabel：',
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: shotFs,
                       color: color,
                       fontWeight: FontWeight.w700,
                     ),
@@ -4813,7 +4819,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                   TextSpan(
                     text: val,
                     style: TextStyle(
-                      fontSize: 12,
+                      fontSize: shotFs,
                       color: V469Style.textSec,
                       fontWeight: FontWeight.w400,
                     ),
