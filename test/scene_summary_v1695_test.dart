@@ -1,39 +1,39 @@
-// v1695沙盒锁定：场景扫描三字段化（主题+基调+情节概述），分析维度下沉分镜层
-// ——场景prompt禁再产出六字段；分镜prompt禁再"对照场景概述字段"。
+// v1695沙盒：场景扫描/分镜prompt结构锁定——随代际演进更新断言
+// （v1839扫描六字段+可选金句；v1885拍类=账目·手法双层）
+// 注：prompt正文里允许出现旧字段名的"裁决说明"（如"v1839删【场景基调】"），
+// 只禁"输出字段指令"形态，故旧字段名不做全文absent断言。
 import 'package:flutter_test/flutter_test.dart';
 import 'package:novel_analyzer/utils/prompt_builder.dart';
 import 'package:novel_analyzer/models/scene.dart';
 
 void main() {
-  test('场景扫描prompt=v1695三字段（主题+基调+情节概述）', () {
+  test('场景扫描prompt=六字段账目结构（v1839定稿）', () {
     final sys = PromptBuilder.buildGlobalSceneSystemPrompt();
-    // 三字段必须齐备
-    expect(sys, contains('【场景主题】'));
-    expect(sys, contains('【场景基调】'));
+    // 六字段必须齐备（v1830七字段，v1839删基调）
+    expect(sys, contains('【命题】'));
+    expect(sys, contains('【虐点】'));
+    expect(sys, contains('【目标】'));
+    expect(sys, contains('【希望】'));
+    expect(sys, contains('【爽点】'));
     expect(sys, contains('【情节概述】'));
-    // 旧四字段必须清零（不再作为场景summary输出字段）
-    expect(sys.contains('【目标动机】'), isFalse);
-    expect(sys.contains('【情节思路】'), isFalse);
-    expect(sys.contains('【隐藏信息】'), isFalse);
-    expect(sys.contains('【B故事补偿】'), isFalse);
-    // 概述吸收目标动机/B故事叙事
-    expect(sys, contains('目标动机与B故事线'));
-    expect(sys, contains('不设独立字段'));
-    // 字数硬顶300
-    expect(sys, contains('summary全文≤300字'));
-    // 六字段字样不再出现
-    expect(sys.contains('六字段'), isFalse);
+    // 字数硬顶350（v1806放宽档）
+    expect(sys, contains('全文≤350字'));
+    // 旧字段不再作为输出指令（禁"输出【旧字段】"式指令形态）
+    for (final w in ['输出【场景主题】', '输出【场景基调】', '输出【目标动机】',
+      '输出【情节思路】', '输出【隐藏信息】', '输出【B故事补偿】']) {
+      expect(sys.contains(w), isFalse, reason: '$w 仍以输出指令形态出现');
+    }
   });
 
-  test('场景扫描user prompt同步三字段', () {
+  test('场景扫描user prompt同步六字段', () {
     final user = PromptBuilder.buildGlobalSceneUserPrompt(
         windowText: '原文', fromChapter: 1, toChapter: 2, prevTail: null);
     expect(user, contains('【情节概述】'));
-    expect(user, contains('全文≤300字'));
-    expect(user.contains('【情节思路】'), isFalse);
-    expect(user.contains('【隐藏信息】'), isFalse);
-    expect(user.contains('【B故事补偿】'), isFalse);
-    expect(user.contains('【目标动机】'), isFalse);
+    expect(user, contains('全文≤350字'));
+    expect(user.contains('输出【情节思路】'), isFalse);
+    expect(user.contains('输出【隐藏信息】'), isFalse);
+    expect(user.contains('输出【B故事补偿】'), isFalse);
+    expect(user.contains('输出【目标动机】'), isFalse);
   });
 
   test('分镜prompt=自含拆镜（不再对照场景概述字段）', () {
@@ -45,7 +45,7 @@ void main() {
     expect(sys.contains('对照场景概述字段'), isFalse);
   });
 
-  test('分镜prompt零预置（v1698）——不暗示任何标签词表', () {
+  test('分镜prompt零预置（v1698）——账目·手法双层（v1885）', () {
     final sys = PromptBuilder.buildShotSystemPrompt(true, false);
     // 命名规程在位
     expect(sys, contains('零预置'));
@@ -55,14 +55,14 @@ void main() {
     // v1700：短句易读令
     expect(sys, contains('主谓完整'));
     expect(sys, contains('缩略词式四字拼接'));
-    // v1701：拍类四分法（意外/对策=beat_class分类层合法词，不再全禁）
+    // v1885：拍类账目·手法双层
     expect(sys, contains('beat_class'));
-    expect(sys, contains('四大类'));
+    expect(sys, contains('账目·手法双层'));
     expect(sys, contains('固定分类层'));
-    expect(sys, contains('"beat_class":"意外"'));
-    // 细理论标签词清零（拍类四分法之外无词表）
-    for (final w in ['异常', '触底反弹', '认知差', '牺牲交换',
-      '隐藏信息', 'B故事补偿', '目标动机', '概念库', '八字段']) {
+    expect(sys, contains('"beat_class":"虐点（处境设定）·铺垫"'));
+    // 细理论标签词清零（账目六分法+手法五分法之外无词表；'异常'自v1813为合法手法段）
+    for (final w in ['触底反弹', '认知差', '牺牲交换', '隐藏信息',
+      'B故事补偿', '目标动机', '概念库', '八字段']) {
       expect(sys.contains(w), isFalse, reason: '$w 仍预置在分镜系统提示');
     }
     // 输出示例field=内容型命名（非理论标签）
@@ -72,22 +72,21 @@ void main() {
     expect(sys, contains('切片全覆盖自查'));
   });
 
-  test('分镜指令/用户prompt零预置同步（v1698）', () {
+  test('分镜指令/用户prompt零预置同步（v1885）', () {
     final instr = PromptBuilder.buildShotInstruction(_FakeScene());
     final user = PromptBuilder.buildShotUserPrompt(_FakeScene(), '原文');
     for (final p in [instr, user]) {
       expect(p, contains('易读短句'));
       expect(p, contains('客套话刚出口就被冷脸打断'));
       expect(p, contains('一拍一镜'));
-      // v1701：拍类四分法同步进指令
+      // v1885：拍类双层同步进指令
       expect(p, contains('beat_class'));
-      expect(p, contains('铺垫/意外/对策/结果'));
-      expect(p.contains('异常N'), isFalse);
+      expect(p, contains('账目·手法双层'));
       expect(p.contains('概念库'), isFalse);
     }
   });
 
-  test('分镜六维（v1699+v1701）——主题并入扣题+拍类四分法', () {
+  test('分镜六维（v1699+v1701）——主题并入扣题+拍类双层', () {
     final sys = PromptBuilder.buildShotSystemPrompt(true, false);
     // 六维清单
     expect(sys, contains('六维'));
@@ -95,8 +94,8 @@ void main() {
     expect(sys.contains('theme（v1670分镜主题）'), isFalse);
     expect(sys.contains('命题作文式题目'), isFalse);
     expect(sys.contains('"theme"'), isFalse);
-    // 扣题白话化（v1702）：哪一点+怎么扣的，工序词头废除
-    expect(sys, contains('扣的是**场景主题**的哪一点'));
+    // 扣题白话化（v1702→v1803命题改名）
+    expect(sys, contains('场景命题'));
     expect(sys, contains('一句白话'));
     expect(sys.contains('工序动词'), isFalse);
     expect(sys.contains('立标尺/翻定性'), isFalse);
@@ -108,7 +107,7 @@ void main() {
       expect(p.contains('"theme"'), isFalse);
       expect(p, contains('哪一点'));
     }
-    // 拍类模型序列化（v1701）
+    // 拍类模型序列化（v1701；字符串不透明——v1885双层格式语义在prompt层）
     final shot = Shot.fromJson({'field': '测试拍', 'beat_class': '意外+对策'});
     expect(shot.beatClass, '意外+对策');
     expect(shot.toJson()['beat_class'], '意外+对策');

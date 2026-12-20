@@ -48,7 +48,7 @@ void main() {
       focusSceneIdx: 0,
       themesOnly: true,
     );
-    expect(out, contains('弧线主题：觉醒残缺器灵并立下互助契约'));
+    expect(out, contains('弧线命题：觉醒残缺器灵并立下互助契约'));  // v1805改名：输出链标'弧线命题'（输入存量【弧线主题】回落合法）
     expect(out, contains('场景1：强夺争端中靠耍赖全身而退（意外+结果） ← 本次要改编的场景'));
     expect(out, contains('分镜1镜，拍类顺序：意外'));
     expect(out, isNot(contains('魏索')));
