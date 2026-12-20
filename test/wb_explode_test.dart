@@ -69,13 +69,29 @@ void main() {
     // v1869b：卡标题已是"弧线概述"，正文首行的"弧线1概述："前缀剥掉
     expect(rt('弧线1概述'), findsNothing);
     // 零件卡——先滚到可视区（ListView懒构建）
+    // v1879b：分区大卡包裹后滚到内容行本体（懒构建视口缓存外不构建）
     await tester.scrollUntilVisible(
-      find.text('🧩 弧线零件'), 200,
+      rt('修真界弱肉强食').first, 200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     expect(find.text('🧩 弧线零件'), findsOneWidget);
     expect(rt('修真界弱肉强食'), findsWidgets);
+    // v1879b：零件分区各自成大卡（🌐世界观/👤人设均有边框容器）
+    final secFinder = find.byWidgetPredicate((w) {
+      if (w is! Container) return false;
+      final d = w.decoration;
+      return d is BoxDecoration &&
+          d.border != null &&
+          w.child is Column &&
+          (w.child! as Column)
+              .children
+              .any((c) =>
+                  c is Text &&
+                  ((c.data ?? '').startsWith('🌐') ||
+                      (c.data ?? '').startsWith('👤')));
+    });
+    expect(secFinder, findsNWidgets(2));
     // v1869b：零件卡逐行分行（"- "项与[体系]行之间有换行，不再连排）
     final tailEdit = find.byWidgetPredicate(
         (w) => w is EditableText && w.controller.text.contains('弱肉强食'));
@@ -97,15 +113,19 @@ void main() {
     // v1873：人设→角色卡（👤名字卡头+字段键着色+边框容器）
     expect(find.text('👤 魏索'), findsOneWidget);
     expect(find.text('👤 银衫美女'), findsOneWidget);
+    // v1879b：分区大卡包裹后，人设大卡的Column首子=Padding头部——
+    // 角色小卡的Column首子才是👤名字Text，据此区分
     final cardFinder = find.byWidgetPredicate((w) {
       if (w is! Container) return false;
       final d = w.decoration;
       return d is BoxDecoration &&
           d.border != null &&
           w.child is Column &&
-          (w.child! as Column)
-              .children
-              .any((c) => c is Text && (c.data ?? '').startsWith('👤'));
+          (w.child! as Column).children.isNotEmpty &&
+          (w.child! as Column).children.first is Text &&
+          ((w.child! as Column).children.first as Text)
+              .data!
+              .startsWith('👤');
     });
     expect(cardFinder, findsNWidgets(2));
     final persEdit = find.byWidgetPredicate(
@@ -158,13 +178,29 @@ void main() {
     expect(find.text('📝 弧线概述'), findsOneWidget);
     expect(rt('底层散修靠手艺撬出生路'), findsWidgets);
     // 零件卡区存在（无场景卡层）
+    // v1879b：分区大卡包裹后滚到内容行本体（懒构建视口缓存外不构建）
     await tester.scrollUntilVisible(
-      find.text('🧩 弧线零件'), 200,
+      rt('修真界弱肉强食').first, 200,
       scrollable: find.byType(Scrollable).first,
     );
     await tester.pumpAndSettle();
     expect(find.text('🧩 弧线零件'), findsOneWidget);
     expect(rt('修真界弱肉强食'), findsWidgets);
+    // v1879b：零件分区各自成大卡（🌐世界观/👤人设均有边框容器）
+    final secFinder = find.byWidgetPredicate((w) {
+      if (w is! Container) return false;
+      final d = w.decoration;
+      return d is BoxDecoration &&
+          d.border != null &&
+          w.child is Column &&
+          (w.child! as Column)
+              .children
+              .any((c) =>
+                  c is Text &&
+                  ((c.data ?? '').startsWith('🌐') ||
+                      (c.data ?? '').startsWith('👤')));
+    });
+    expect(secFinder, findsNWidgets(2));
     // 多行块人设→角色卡（裸名字行进卡头，不再漏成普通文本）
     expect(find.text('👤 绿袍老头'), findsOneWidget);
     expect(find.text('👤 银衫美女'), findsOneWidget);
@@ -178,15 +214,19 @@ void main() {
     // 两个角色字段不串卡
     expect(persTxt.contains('世家女修'), false);
     // 角色卡带边框（与人设行普通渲染区分）
+    // v1879b：分区大卡包裹后，人设大卡的Column首子=Padding头部——
+    // 角色小卡的Column首子才是👤名字Text，据此区分
     final cardFinder = find.byWidgetPredicate((w) {
       if (w is! Container) return false;
       final d = w.decoration;
       return d is BoxDecoration &&
           d.border != null &&
           w.child is Column &&
-          (w.child! as Column)
-              .children
-              .any((c) => c is Text && (c.data ?? '').startsWith('👤'));
+          (w.child! as Column).children.isNotEmpty &&
+          (w.child! as Column).children.first is Text &&
+          ((w.child! as Column).children.first as Text)
+              .data!
+              .startsWith('👤');
     });
     expect(cardFinder, findsNWidgets(2));
     // 条目原数据不受显示层影响

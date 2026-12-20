@@ -956,12 +956,12 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const Text(
+                  // v1879b：去浅色底块（TA 10:40：白块难看）——反差色文字
                   '📝 场景概述/Summary：',
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF475569),
-                    backgroundColor: Color(0xFFDBEAFE),
+                    color: V469Style.accent,
                   ),
                 ),
                 FieldColoredText(
@@ -992,8 +992,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w700,
-                    color: Color(0xFF475569),
-                    backgroundColor: Color(0xFFFEF3C7),
+                    color: V469Style.accent,
                   ),
                 ),
                 Text(
@@ -1079,7 +1078,10 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       final tailWidgets = <Widget>[];
       // 按标记行分段渲染
       final titleRe = RegExp(
-        r'^[^\u4e00-\u9fa5\n]*(伏笔账本|弧线概述|概述|世界观设定|改编事项|人[物设]|角色|矛盾冲突|冲突|伏笔|弧线功能|不可逆变化|不可逆|情绪曲线|作者脑洞|脑洞)[：:】\]]',
+        // v1879b：加人物详述/表/一览+允许"本弧线/新增/登场"CJK前缀——
+        // "本弧线人物："这类标题此前匹配不到=人设整段漏角色卡（TA 10:40
+        // 平板实测：人名无色无卡整段平铺）
+        r'^[^\u4e00-\u9fa5\n]*(?:本弧线|新增|登场)?(人物详述|人物表|人物一览|伏笔账本|弧线概述|概述|世界观设定|改编事项|人[物设]|角色|矛盾冲突|冲突|伏笔|弧线功能|不可逆变化|不可逆|情绪曲线|作者脑洞|脑洞)[：:】\]]',
       );
       final iconMap = {
         '弧线概述': '📋',
@@ -1100,6 +1102,51 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       };
       String? currentTitle;
       final buf = <String>[];
+      // v1879b：每个零件分区单独一个大卡片（TA 10:40：每个弧线零件
+      // 都要单独大卡，人设大卡内再按角色分小卡）
+      final secW = <Widget>[];
+      const sectionBorder = <String, Color>{
+        '🌐': Color(0xFF0D9488),
+        '👤': Color(0xFF0E7490),
+        '⚔️': Color(0xFFB91C1C),
+        '🌱': Color(0xFF15803D),
+        '📒': Color(0xFFB45309),
+        '✏️': Color(0xFFC2410C),
+      };
+      void flushSection() {
+        if (secW.isEmpty) return;
+        if (currentTitle == null) {
+          tailWidgets.addAll(secW);
+        } else {
+          final icon = iconMap.entries
+              .where((e) => currentTitle!.contains(e.key))
+              .map((e) => e.value)
+              .firstOrNull ??
+              '📌';
+          tailWidgets.add(
+            Container(
+              margin: const EdgeInsets.only(top: 6, bottom: 8),
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: V469Style.surface,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(
+                  color: (sectionBorder[icon] ?? const Color(0xFF3B82F6))
+                      .withOpacity(0.4),
+                ),
+              ),
+              // ⚠️必须传副本：secW是复用列表，clear()会同步清空已挂进
+              // 树的Column（v1879b首版白屏根因）
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: List<Widget>.of(secW),
+              ),
+            ),
+          );
+        }
+        secW.clear();
+      }
+
       void flush() {
         if (buf.isEmpty) return;
         // v1873：人设/角色段→角色卡渲染（名字+字段着色+边框卡）
@@ -1107,8 +1154,9 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
             (currentTitle!.contains('人设') ||
                 currentTitle!.contains('角色') ||
                 currentTitle!.contains('人物'))) {
-          _personaCards(buf, tailWidgets);
+          _personaCards(buf, secW);
           buf.clear();
+          flushSection();
           return;
         }
         if (currentTitle != null) {
@@ -1119,7 +1167,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                   .firstOrNull ??
               '📌';
           // v1085：标题样式对齐分镜页_metaTitle（accent色）
-          tailWidgets.add(
+          secW.add(
             Padding(
               padding: const EdgeInsets.only(top: 10, bottom: 4),
               child: Text(
@@ -1276,13 +1324,14 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
             );
           }
         }
-        tailWidgets.add(
+        secW.add(
           Padding(
             padding: const EdgeInsets.only(left: 4, top: 2),
             child: SelectableText.rich(TextSpan(children: spans)),
           ),
         );
         buf.clear();
+        flushSection();
       }
 
       for (final l in tail) {
@@ -1356,8 +1405,14 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       final body = seq[i][0] as String;
       final isItem = seq[i][1] as bool;
       if (isItem) {
-        flushCur();
-        cards.add(body.split('\n'));
+        // v1879b：名字卡开着且本行带键=字段行并入当前卡（AI直写人设
+        // "名字（定位）"行后跟"- 字段：值"混合格式——TA 10:40平板实测）
+        if (cur.isNotEmpty && keyRe0.hasMatch(body.split('\n').first)) {
+          cur.add(body);
+        } else {
+          flushCur();
+          cards.add(body.split('\n'));
+        }
         continue;
       }
       final hasKey = keyRe0.hasMatch(body.split('\n').first);
@@ -1524,7 +1579,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
 
   bool _isTailSection(String t) {
     return RegExp(
-      r'^[^\u4e00-\u9fa5\n]*(伏笔账本|弧线概述|概述|世界观设定|改编事项|人[物设]|角色|矛盾冲突|冲突|伏笔|弧线功能|不可逆变化|不可逆|情绪曲线|作者脑洞|脑洞)[：:】\]]',
+      r'^[^\u4e00-\u9fa5\n]*(?:本弧线|新增|登场)?(人物详述|人物表|人物一览|伏笔账本|弧线概述|概述|世界观设定|改编事项|人[物设]|角色|矛盾冲突|冲突|伏笔|弧线功能|不可逆变化|不可逆|情绪曲线|作者脑洞|脑洞)[：:】\]]',
     ).hasMatch(t);
   }
 
