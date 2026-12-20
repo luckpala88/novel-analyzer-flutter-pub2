@@ -233,6 +233,59 @@ void main() {
     expect(wb.entries['a1']!.content, contains('绿袍老头\n身份：万年残魂'));
   });
 
+  testWidgets('v1881b：混合格式人设全成卡（裸字段主角+\'- \u5b57\u6bb5\u914d\u89d2，TA 11:08实测首角色成卡后续漏）', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final st = AppState.instance;
+    final wb = WorldBook.fromJson({});
+    // TA 11:08截图实录形态：同一段人设里AI首角色用裸字段、后续角色
+    // 换'- '字段行——v1880分组要求裸名字下一行是裸键值行才开卡，
+    // 配角名字全部漏成普通文本
+    wb.entries['a1'] = WBEntry(
+      uid: 'a1',
+      key: '弧线1',
+      comment: '弧线1：觉醒结盟',
+      content: '弧线1概述：底层散修觉醒金手指。\n'
+          '人设：\n'
+          '陆志星\n'
+          '身份：问津邑坊市底层修复系散修，与丁小丁合租摊位\n'
+          '定位：主角\n'
+          '本弧线状态：赤贫遭连累背负四百下品灵石债务→荒野设局脱身\n'
+          '三观与理想人格：\n'
+          '世界观：方外界规矩看似体面实则弱肉强食\n'
+          '阿kiang\n'
+          '- 身份：陆志星饲养的会说话土狗\n'
+          '- 定位：盟友\n'
+          '银衫美女\n'
+          '- 身份：独自外出历练的高阶修真世家女修\n'
+          '- 定位：对手\n',
+      arcKey: '1',
+      disable: false,
+    );
+    st.worldBook = wb;
+    await tester.pumpWidget(
+      ChangeNotifierProvider<AppState>.value(
+        value: st,
+        child: const MaterialApp(home: WorldBookPage()),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      rt('会说话土狗').first, 200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    // 三个角色都成卡（名字进卡头，不再漏普通文本）
+    expect(find.text('👤 陆志星'), findsOneWidget);
+    expect(find.text('👤 阿kiang'), findsOneWidget);
+    expect(find.text('👤 银衫美女'), findsOneWidget);
+    // 字段不串卡：阿kiang的身份在卡内
+    final persEdit = find.byWidgetPredicate(
+        (w) => w is EditableText && w.controller.text.contains('会说话土狗'));
+    expect(persEdit, findsWidgets);
+    // 修复前漏渲染形态：'- 身份：'被拆成一个个'👤 身份'假卡——不再出现
+    expect(find.text('👤 身份'), findsNothing);
+  });
+
   testWidgets('点开场景卡=概述常显+分镜折叠，点分镜键=明细展开', (tester) async {
     SharedPreferences.setMockInitialValues({});
     final st = AppState.instance;

@@ -1424,16 +1424,11 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         }
         continue;
       }
-      // 裸行：下一非条目行带键=名字行开卡，否则普通文本
-      final nextHasKey = i + 1 < seq.length &&
-          !(seq[i + 1][1] as bool) &&
-          keyRe0.hasMatch((seq[i + 1][0] as String).split('\n').first);
+      // v1881b：裸名字行一律开新卡——不再要求下一行是裸键值行。
+      // TA 11:08实测：AI写人设首角色用裸字段、后续角色换'- '字段行，
+      // 旧判定下配角名字全漏成普通文本（只有首角色成卡）
       flushCur();
-      if (nextHasKey) {
-        cur = <String>[body];
-      } else {
-        plains.add(body);
-      }
+      cur = <String>[body];
     }
     flushCur();
 
