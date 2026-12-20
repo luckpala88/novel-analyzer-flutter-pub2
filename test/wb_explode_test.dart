@@ -246,6 +246,8 @@ void main() {
       comment: '弧线1：觉醒结盟',
       content: '弧线1概述：底层散修觉醒金手指。\n'
           '人设：\n'
+          '陆志星（主角）\n'
+          '阿kiang（盟友）\n'
           '陆志星\n'
           '身份：问津邑坊市底层修复系散修，与丁小丁合租摊位\n'
           '定位：主角\n'
@@ -276,6 +278,8 @@ void main() {
     await tester.pumpAndSettle();
     // 三个角色都成卡（名字进卡头，不再漏普通文本）
     expect(find.text('👤 陆志星'), findsOneWidget);
+    // 名单行（只有名字无字段）渲染回普通文本，不成空壳卡
+    expect(find.text('👤 陆志星（主角）'), findsNothing);
     expect(find.text('👤 阿kiang'), findsOneWidget);
     expect(find.text('👤 银衫美女'), findsOneWidget);
     // 字段不串卡：阿kiang的身份在卡内

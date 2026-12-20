@@ -1455,6 +1455,21 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         if (restFirst.isNotEmpty) restFirst,
         ...lines.sublist(1),
       ];
+      // v1881c：无字段的裸行渲染回普通文本——人设区"名单+详情"结构
+      // （v1770 prompt：第一部分=角色名单每行"名（定位）"）里名单行
+      // 不成空卡（v1882裸行一律开卡后名单行会变一排空壳卡）
+      if (fieldLines.isEmpty) {
+        out.add(
+          Padding(
+            padding: const EdgeInsets.only(top: 2),
+            child: SelectableText.rich(
+              TextSpan(
+                  children: V469Style.contentSpans(lines.first, fontSize: 11)),
+            ),
+          ),
+        );
+        continue;
+      }
       final spans = <InlineSpan>[];
       for (final fl in fieldLines) {
         final f = fl.trim();
