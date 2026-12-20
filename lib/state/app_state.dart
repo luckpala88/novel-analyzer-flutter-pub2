@@ -4062,10 +4062,26 @@ class AppState extends ChangeNotifier {
     }
 
     // 超大段（单书编码串可达百M字符）按块切片喂入，切片拷贝有界
+    // v1880b：按剩余空间精确切片+先清缓冲——修块尺寸翻倍溢出（TA
+    // 10:58实测块6=20787217字符/53.7MB字节→413 EntityTooLarge：旧版
+    // emit写入后才查溢出，书界缓冲残留+下一个10M整块拼进同块=块可达
+    // 2×chunkChars）。现在每块保证<=chunkChars字符
     void emitBig(String s) {
-      for (var i = 0; i < s.length; i += chunkChars) {
-        final end = i + chunkChars > s.length ? s.length : i + chunkChars;
-        emit(s.substring(i, end));
+      flush();
+      var i = 0;
+      while (i < s.length) {
+        final room = chunkChars - buffered;
+        if (room <= 0) {
+          flush();
+          continue;
+        }
+        final end = i + room > s.length ? s.length : i + room;
+        final piece = s.substring(i, end);
+        sb.write(piece);
+        buffered += piece.length;
+        totalChars += piece.length;
+        i = end;
+        if (buffered >= chunkChars) flush();
       }
     }
 
