@@ -4746,7 +4746,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
               style: TextStyle(
                 fontSize: fontSize,
                 height: 1.8,
-                color: const Color(0xFF000000), // v1219纯黑
+                color: V469Style.draftBodyFg, // v1219纯黑白天不变（夜间跟随v1891）
                 textBaseline: TextBaseline.ideographic,
               ),
               textAlign: TextAlign.justify,
@@ -4847,7 +4847,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                 style: TextStyle(
                   fontSize: fontSize,
                   height: 1.8,
-                  color: const Color(0xFF000000), // v1219纯黑
+                  color: V469Style.draftBodyFg, // v1219纯黑白天不变（夜间跟随v1891）
                   backgroundColor: zc,
                   textBaseline: TextBaseline.ideographic,
                 ),
@@ -4873,7 +4873,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
             style: TextStyle(
               fontSize: fontSize,
               height: 1.8,
-              color: const Color(0xFF000000), // v1219纯黑
+              color: V469Style.draftBodyFg, // v1219纯黑白天不变（夜间跟随v1891）
               // v1225：朱雀着色（行级文本匹配）
               backgroundColor: _zhuqueLineColor(
                   raw, _viewerKey == null ? null : _zhuqueResults[_viewerKey]),

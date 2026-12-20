@@ -107,6 +107,9 @@ class V469Style {
       _night ? const Color(0xFFE8928A) : const Color(0xFF7F1D1D);
   static Color get sceneHeadName =>
       _night ? const Color(0xFFEFB0AA) : const Color(0xFF991B1B);
+  // v1891：草稿正文段字色夜间跟随（TA 17:23截图：v1219纯黑在黑底看不清）
+  static Color get draftBodyFg =>
+      _night ? const Color(0xFFDCD2C2) : const Color(0xFF000000); // v1219纯黑白天
 
   // ── 分镜卡专用（v469 slate系）──
   // v1554：分镜卡夜间跟随
