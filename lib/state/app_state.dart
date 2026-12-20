@@ -2798,11 +2798,24 @@ class AppState extends ChangeNotifier {
   }
 
   /// 保存创作正文（writings.json）
+  // v1896：保存链——多次触发串行排队，防并发写文件乱序
+  Future<void> _writingsSaveChain = Future.value();
+
+  /// v1896：writings整包jsonEncode挪后台Isolate（TA平板20:06实测：点查看
+  /// 草稿触发saveWritings→UI线程同步编码153MB级writings=冻结几十秒→系统
+  /// 弹"novel_analyzer没有响应"ANR，编码完恢复=还能用）。快照在主线程
+  /// 建（toJson只引用大串零拷贝），编码+写盘在Isolate链上跑；notify立即
+  /// 发保持UI即时刷新语义不变
   void saveWritings() {
+    notifyListeners();
     final p = storage.bookPath;
     final data = writings.map((k, v) => MapEntry(k, v.toJson()));
-    storage.writeFile('${p}writings.json', jsonEncode(data));
-    notifyListeners();
+    _writingsSaveChain = _writingsSaveChain.then((_) async {
+      final encoded = await Isolate.run(() => jsonEncode(data));
+      storage.writeFile('${p}writings.json', encoded);
+    }).catchError((Object e) {
+      apiLog('⚠ writings保存失败：$e');
+    });
   }
 
   void saveWritingScenePrompts() {
