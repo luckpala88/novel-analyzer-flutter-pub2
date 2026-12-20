@@ -3899,17 +3899,17 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                 children: [
                   TextSpan(
                     text: '场景${sc.group(1)}：',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF7F1D1D),
+                      color: V469Style.sceneHeadDeep,
                     ),
                   ),
                   TextSpan(
                     text: sc.group(2),
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 11.5,
-                      color: Color(0xFF991B1B),
+                      color: V469Style.sceneHeadName,
                     ),
                   ),
                 ],
@@ -4006,7 +4006,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                     style: TextStyle(
                       fontSize: 11,
                       fontWeight: FontWeight.w600,
-                      color: color,
+                      color: V469Style.brighten(color), // v1888夜间提亮
                     ),
                   ),
                   TextSpan(
@@ -4052,7 +4052,9 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
             style: TextStyle(
               fontSize: 10.5,
               height: 1.5,
-              color: isWarn ? const Color(0xFFB45309) : V469Style.textSec,
+              color: isWarn
+                  ? V469Style.brighten(const Color(0xFFB45309))
+                  : V469Style.textSec,
               fontWeight: isWarn ? FontWeight.w500 : FontWeight.w400,
             ),
           ),
@@ -4514,18 +4516,18 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
             margin: const EdgeInsets.only(top: 10, bottom: 6),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
             decoration: BoxDecoration(
-              color: const Color(0xFFEFF6FF),
+              color: V469Style.draftBannerBg,
               borderRadius: BorderRadius.circular(4),
-              border: const Border(
-                left: BorderSide(color: Color(0xFF1E40AF), width: 4),
+              border: Border(
+                left: BorderSide(color: V469Style.draftBannerBar, width: 4),
               ),
             ),
             child: Text(
               t,
-              style: const TextStyle(
+              style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.w700,
-                color: Color(0xFF1E3A5F),
+                color: V469Style.draftBannerFg,
               ),
             ),
           ),
@@ -4551,17 +4553,17 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                 children: [
                   TextSpan(
                     text: '场景${sc.group(1)}：',
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w700,
-                      color: Color(0xFF7F1D1D),
+                      color: V469Style.sceneHeadDeep,
                     ),
                   ),
                   TextSpan(
                     text: name,
-                    style: const TextStyle(
+                    style: TextStyle(
                       fontSize: 13.5,
-                      color: Color(0xFF991B1B),
+                      color: V469Style.sceneHeadName,
                     ),
                   ),
                   if (range.isNotEmpty)
@@ -4892,7 +4894,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
       margin: const EdgeInsets.symmetric(vertical: 3),
       padding: const EdgeInsets.all(8),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF), // 浅蓝背景整块区分正文
+        color: V469Style.draftShotBoxBg, // 浅蓝背景整块区分正文（夜间跟随v1888）
         borderRadius: BorderRadius.circular(4),
         border: Border.all(color: V469Style.shotBorder),
       ),

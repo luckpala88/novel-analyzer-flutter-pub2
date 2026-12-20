@@ -93,6 +93,21 @@ class V469Style {
   static Color get continueBg =>
       _night ? const Color(0xFF1B1814) : const Color(0xFFE8F1FA);
 
+  // v1888：草稿页（创作页穿插渲染）夜间跟随——TA 16:56截图：
+  // 章节蓝横幅/分镜浅蓝卡/场景头深红全是白天硬编码色，夜间刺眼或看不清
+  static Color get draftBannerBg =>
+      _night ? const Color(0xFF20283A) : const Color(0xFFEFF6FF);
+  static Color get draftBannerFg =>
+      _night ? const Color(0xFFA3C7EA) : const Color(0xFF1E3A5F);
+  static Color get draftBannerBar =>
+      _night ? const Color(0xFF5B8BC7) : const Color(0xFF1E40AF);
+  static Color get draftShotBoxBg =>
+      _night ? const Color(0xFF1C222E) : const Color(0xFFEFF6FF);
+  static Color get sceneHeadDeep =>
+      _night ? const Color(0xFFE8928A) : const Color(0xFF7F1D1D);
+  static Color get sceneHeadName =>
+      _night ? const Color(0xFFEFB0AA) : const Color(0xFF991B1B);
+
   // ── 分镜卡专用（v469 slate系）──
   // v1554：分镜卡夜间跟随
   static Color get shotBg =>
