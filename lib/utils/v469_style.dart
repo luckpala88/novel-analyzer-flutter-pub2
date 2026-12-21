@@ -31,9 +31,9 @@ class V469Style {
   static const incompleteBg = Color(0xFFFBEAE8);
   // v1554：夜间跟随（浅色=原值不变）
   static Color get surface =>
-      _night ? const Color(0xFF1B1814) : const Color(0xFFFFFFFF);
+      _night ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
   static Color get surfaceAlt =>
-      _night ? const Color(0xFF231F1A) : const Color(0xFFF5F0E8);
+      _night ? const Color(0xFF000000) : const Color(0xFFF5F0E8);
   // v1550b：夜间模式跟随——浅色=纯黑（v1219/v1222用户裁决不变），夜间=暖棕
   static bool _night = false;
   static void setNight(bool v) => _night = v;
@@ -67,9 +67,9 @@ class V469Style {
       _night ? const Color(0xFF3A342B) : const Color(0xFFE8E0D5); // v1554
   // v1566：聊天页背景恢复原版（白天FAF6EE/F3E9D4，夜间=全APP统一黑棕系）
   static Color get chatBg =>
-      _night ? const Color(0xFF14110E) : const Color(0xFFFAF6EE);
+      _night ? const Color(0xFF000000) : const Color(0xFFFAF6EE);
   static Color get chatBarBg =>
-      _night ? const Color(0xFF231F1A) : const Color(0xFFF3E9D4);
+      _night ? const Color(0xFF000000) : const Color(0xFFF3E9D4);
   // v1566：聊天气泡——白天恢复原版绿气泡，夜间绿边加亮可辨
   static Color get userBubbleBg =>
       _night ? const Color(0xFF2B3630) : const Color(0xFFDCEBDD);
@@ -79,19 +79,19 @@ class V469Style {
       _night ? const Color(0xFF554B3E) : const Color(0xFFE2D9C6);
   // v1569：输入框纸面（夜间改深，白底刺眼难读）
   static Color get inputPaper =>
-      _night ? const Color(0xFF242019) : const Color(0xFFFFFFFF);
+      _night ? const Color(0xFF000000) : const Color(0xFFFFFFFF);
   // v1570：聊天输出内嵌块（JSON卡片/代码块）——夜间深底不刺眼，白天原样
   static Color get jsonCardBg =>
-      _night ? const Color(0xFF242019) : const Color(0xFFF5F1E6);
+      _night ? const Color(0xFF000000) : const Color(0xFFF5F1E6);
   static Color get jsonCardBorder =>
       _night ? const Color(0xFF4A4238) : const Color(0xFFE2D9C6);
   static Color get jsonKeyFg =>
       _night ? const Color(0xFFD4A84A) : const Color(0xFF8B5E1E);
   static Color get codeBlockBg =>
-      _night ? const Color(0xFF1E1A15) : const Color(0xFFF0EBDD);
+      _night ? const Color(0xFF000000) : const Color(0xFFF0EBDD);
   // v1557：续写页浅蓝底夜间跟随
   static Color get continueBg =>
-      _night ? const Color(0xFF1B1814) : const Color(0xFFE8F1FA);
+      _night ? const Color(0xFF000000) : const Color(0xFFE8F1FA);
 
   // v1888：草稿页（创作页穿插渲染）夜间跟随——TA 16:56截图：
   // 章节蓝横幅/分镜浅蓝卡/场景头深红全是白天硬编码色，夜间刺眼或看不清
@@ -114,7 +114,7 @@ class V469Style {
   // ── 分镜卡专用（v469 slate系）──
   // v1554：分镜卡夜间跟随
   static Color get shotBg =>
-      _night ? const Color(0xFF1B1814) : const Color(0xFFF0F4F8);
+      _night ? const Color(0xFF000000) : const Color(0xFFF0F4F8);
   static Color get shotBorder =>
       _night ? const Color(0xFF3C352C) : const Color(0xFFE2E8F0);
   static Color get shotBadgeBg =>
