@@ -60,6 +60,15 @@ class _WritingPageState extends State<WritingPage>
   String? _viewerKey;
   WritingItem? _viewerOverride; // v377b：历史版本只读查看（不在writings列表里，key查不到）
   double _viewerFontSize = 15;
+
+  /// v1902：查看器字号持久化（global/writing_viewer_style.json）
+  void _saveViewerFontSize() {
+    try {
+      AppState.instance.storage.writeGlobalJson('writing_viewer_style', {
+        'fs': _viewerFontSize,
+      });
+    } catch (_) {}
+  }
   bool _viewerEditing = false;
   final TextEditingController _viewerCtrl = TextEditingController();
   // v1225：朱雀检测迁入正文Tab（v1222-v1223放阅读器=测原著无意义，用户纠偏）
@@ -851,6 +860,14 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
 
   void initState() {
     super.initState();
+    // v1902：查看器字号持久化（TA 23:46：每次重开回15）——阅读器v351早有，
+    // 这里补齐同款机制
+    try {
+      final st = AppState.instance.storage.readGlobalJson('writing_viewer_style');
+      if (st is Map && st['fs'] is num) {
+        _viewerFontSize = (st['fs'] as num).toDouble().clamp(10, 28);
+      }
+    } catch (_) {}
     // v843：注册agent创作钩子——聊天经确认后远程触发单场景续写
     Future.microtask(() {
       final st = context.read<AppState>();
@@ -4112,10 +4129,13 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                     ),
                     TextButton(
                       onPressed: () => setState(
-                        () => _viewerFontSize = (_viewerFontSize - 1).clamp(
-                          10,
-                          28,
-                        ),
+                        () {
+                          _viewerFontSize = (_viewerFontSize - 1).clamp(
+                            10,
+                            28,
+                          );
+                          _saveViewerFontSize(); // v1902
+                        },
                       ),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(30, 26),
@@ -4125,10 +4145,13 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                     ),
                     TextButton(
                       onPressed: () => setState(
-                        () => _viewerFontSize = (_viewerFontSize + 1).clamp(
-                          10,
-                          28,
-                        ),
+                        () {
+                          _viewerFontSize = (_viewerFontSize + 1).clamp(
+                            10,
+                            28,
+                          );
+                          _saveViewerFontSize(); // v1902
+                        },
                       ),
                       style: TextButton.styleFrom(
                         minimumSize: const Size(30, 26),

@@ -51,6 +51,15 @@ class _DetectionPageState extends State<DetectionPage>
   final List<String> _logs = [];
   int _currentIndex = -1;
   double _fontSize = 14.0;
+
+  /// v1902：检测页字号持久化（global/detect_style.json）
+  void _saveDetectFontSize() {
+    try {
+      AppState.instance.storage.writeGlobalJson('detect_style', {
+        'fs': _fontSize,
+      });
+    } catch (_) {}
+  }
   bool _pageMode = false;
   int _filterMode = 0; // 0=全部 1=一创 2=二创
   bool _sortByName = false; // v763：false=时间倒序(默认) true=按名称
@@ -140,6 +149,14 @@ class _DetectionPageState extends State<DetectionPage>
   void initState() {
     super.initState();
     _restoreUiState();
+    // v1902：检测页字号持久化（TA 23:46问正文页字号——阅读器已持久化，
+    // 检测页漏网补齐）
+    try {
+      final st = AppState.instance.storage.readGlobalJson('detect_style');
+      if (st is Map && st['fs'] is num) {
+        _fontSize = (st['fs'] as num).toDouble().clamp(10, 28);
+      }
+    } catch (_) {}
     // v356：载入按文件隔离的修改意见
     try {
       final saved = AppState.instance.storage.readBookData('detect_reviews');
@@ -1618,10 +1635,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                             ),
                             TextButton(
                               onPressed: () => setState(
-                                () => _fontSize = (_fontSize - 1).clamp(
-                                  10.0,
-                                  28.0,
-                                ),
+                                () {
+                                  _fontSize = (_fontSize - 1).clamp(
+                                    10.0,
+                                    28.0,
+                                  );
+                                  _saveDetectFontSize(); // v1902
+                                },
                               ),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
@@ -1636,10 +1656,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                             ),
                             TextButton(
                               onPressed: () => setState(
-                                () => _fontSize = (_fontSize + 1).clamp(
-                                  10.0,
-                                  28.0,
-                                ),
+                                () {
+                                  _fontSize = (_fontSize + 1).clamp(
+                                    10.0,
+                                    28.0,
+                                  );
+                                  _saveDetectFontSize(); // v1902
+                                },
                               ),
                               style: TextButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(
