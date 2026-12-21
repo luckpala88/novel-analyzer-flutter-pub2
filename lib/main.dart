@@ -135,7 +135,9 @@ class _NovelAnalyzerAppState extends State<NovelAnalyzerApp> {
           surface: const Color(0xFF26221C),
           onSurface: const Color(0xFFB9A68C), // v1550：正文暖棕（黑底棕字不刺眼）
         ),
-        scaffoldBackgroundColor: const Color(0xFF1E1A15),
+        // v1900：夜间底色加深到阅读器同款14110E（TA 22:50：1E1A15灰朦朦，
+        // 电子书阅读背景更黑更好）——卡片26221C比底亮=轮廓仍可辨
+        scaffoldBackgroundColor: const Color(0xFF14110E),
         cardColor: const Color(0xFF26221C),
         // v1564：夜间卡片描边加亮一档（黑底上轮廓可辨）
         cardTheme: CardThemeData(
