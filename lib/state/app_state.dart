@@ -2810,8 +2810,14 @@ class AppState extends ChangeNotifier {
     notifyListeners();
     final p = storage.bookPath;
     // v1896b：快照显式新建——Map.map若返回惰性视图会携带this无法发isolate
+    // v1898：存量历史版本一并修剪（TA 08:08裁决只留最新——旧版本已各自
+    // 落盘txt，json里不再保留versions=大书瘦身主刀）
     final data = <String, Map<String, dynamic>>{};
-    writings.forEach((k, v) => data[k] = v.toJson());
+    writings.forEach((k, v) {
+      final d = v.toJson();
+      d['versions'] = <Map<String, dynamic>>[];
+      data[k] = d;
+    });
     _writingsSaveChain = _writingsSaveChain
         // v1896b：编码走顶层函数——方法内闭包的上下文链会传递捕获AppState
         // 实例与chain Future（TA 00:19日志实证：object is unsendable

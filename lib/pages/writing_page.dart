@@ -10,6 +10,7 @@ import '../widgets/slice_viewer_sheet.dart';
 import '../utils/task_scope.dart'; // v1732：任务来源打标（终端分页+多页并发）
 import '../models/world_book.dart' show WBEntry;
 import 'package:provider/provider.dart';
+import 'package:share_plus/share_plus.dart'; // v1898：查看器导出txt
 
 import '../services/file_picker_service.dart';
 import '../utils/encoding_detector.dart';
@@ -2398,8 +2399,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
         final versions = <WritingItem>[];
         if (old != null) {
           version = old.version + 1;
-          versions.addAll(old.versions);
-          versions.add(old);
+          // v1898：历史版本不再累积（TA 08:08裁决只留最新）——重要版本靠
+          // 每版自动落盘的txt与导出按键，versions字段仅存兼容旧数据
         }
         draftItem = WritingItem(
           key: wkey0,
@@ -3291,8 +3292,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
             final versions = <WritingItem>[];
             if (old != null) {
               version = old.version + 1;
-              versions.addAll(old.versions);
-              versions.add(old);
+              // v1898：历史版本不再累积（TA 08:08裁决只留最新）
             }
             writing = WritingItem(
               key: wkey,
@@ -3544,22 +3544,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
         var version = 1;
         final versions = <WritingItem>[];
         if (old != null) {
-          versions.addAll(old.versions);
-          versions.add(
-            WritingItem(
-              key: old.key,
-              arcKey: old.arcKey,
-              sceneIdx: old.sceneIdx,
-              sceneName: old.sceneName,
-              chapterRange: old.chapterRange,
-              content: old.content,
-              createdAt: old.createdAt,
-              version: old.version,
-              model: old.model,
-              temperature: old.temperature,
-              genMode: old.genMode,
-            ),
-          );
+          // v1898：历史版本不再累积（TA 08:08裁决只留最新），版本号保留递增
           version = old.version + 1;
         }
         // v1057：正文自审——独立AI终审（事件驱动执行/对白纪律/概述分镜对齐/作家风格），
@@ -4239,6 +4224,85 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                         '📋复制',
                         style: TextStyle(fontSize: 12.5),
                       ),
+                    ),
+                    // v1898：导出（share_plus分享当前版txt）——TA 08:08：
+                    // 重要版本靠导出保留
+                    TextButton(
+                      onPressed: () async {
+                        final pure = TextCleaner.stripShotHeaders(
+                          _viewContent(w, state),
+                        ).trim();
+                        final path = state.storage.getWritingPath(
+                          w.arcKey,
+                          w.sceneIdx,
+                          w.sceneName,
+                          w.chapterRange,
+                          w.version,
+                        );
+                        final note = _txtNote(
+                          state,
+                          model: w.model,
+                          temp: w.temperature,
+                        );
+                        state.storage.writeFile(
+                          path,
+                          '${note ?? ''}\n\n$pure'.trim(),
+                        );
+                        await Share.shareXFiles([XFile(path)],
+                            text: '${w.sceneName} v${w.version}');
+                      },
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(40, 28),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                      child: const Text('📤导出',
+                          style: TextStyle(fontSize: 12.5)),
+                    ),
+                    // v1898：导入txt成为本场景最新版本（历史版本已停累积）
+                    TextButton(
+                      onPressed: (_viewerEditing || _isGenerating)
+                          ? null
+                          : () async {
+                              final pick = await FilePickerService.pickTextFile();
+                              if (pick == null) return;
+                              final bytes = await pick.readAsBytes();
+                              final impText = EncodingDetector.decode(
+                                  Uint8List.fromList(bytes));
+                              if (impText.trim().isEmpty) return;
+                              final old = state.writings[w.key];
+                              final nv = (old?.version ?? 0) + 1;
+                              state.writings[w.key] = WritingItem(
+                                key: w.key,
+                                arcKey: w.arcKey,
+                                sceneIdx: w.sceneIdx,
+                                sceneName: w.sceneName,
+                                chapterRange: w.chapterRange,
+                                content: impText,
+                                createdAt: DateTime.now(),
+                                version: nv,
+                                model: '导入',
+                                genMode: '导入txt（${impText.length}字）',
+                              );
+                              state.saveWritings();
+                              if (mounted) {
+                                setState(() {
+                                  _viewerSavedFlash = true;
+                                });
+                                Future.delayed(
+                                    const Duration(seconds: 1), () {
+                                  if (mounted) {
+                                    setState(() => _viewerSavedFlash = false);
+                                  }
+                                });
+                              }
+                              _addLog('📥 已导入txt→v$nv（${impText.length}字 → ${pick.path}）');
+                            },
+                      style: TextButton.styleFrom(
+                        minimumSize: const Size(40, 28),
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                      ),
+                      child: const Text('📥导入',
+                          style: TextStyle(fontSize: 12.5)),
                     ),
                     // v1225：朱雀AI浓度检测（只测纯正文，结果直接着色正文段落）
                     TextButton(
