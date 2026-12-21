@@ -4765,7 +4765,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
               margin: const EdgeInsets.symmetric(vertical: 3),
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: Colors.white,
+                // v1904：夜间跟随（TA 00:25截图：白底+夜间浅字没法看）
+                color: V469Style.isNight ? Colors.black : Colors.white,
                 borderRadius: BorderRadius.circular(4),
                 border: Border.all(color: V469Style.accent),
               ),
@@ -4781,10 +4782,20 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                     controller: _shotEditCtrl,
                     maxLines: null,
                     minLines: 4,
-                    style: TextStyle(fontSize: shotFs, height: 1.5),
-                    decoration: const InputDecoration(
+                    // v1904：文字色夜间跟随（暖白/深蓝灰），不再依赖主题默认
+                    style: TextStyle(
+                      fontSize: shotFs,
+                      height: 1.5,
+                      color: V469Style.bodyText,
+                    ),
+                    decoration: InputDecoration(
                       isDense: true,
-                      border: OutlineInputBorder(),
+                      border: const OutlineInputBorder(),
+                      // v1904：夜间填充分框底色防系统默认灰底突兀
+                      fillColor: V469Style.isNight
+                          ? const Color(0xFF14110E)
+                          : Colors.white,
+                      filled: V469Style.isNight,
                     ),
                   ),
                   const SizedBox(height: 4),
