@@ -1050,6 +1050,9 @@ class AppState extends ChangeNotifier {
     bookList.remove(name);
     _persistBookList();
     _syncBookListPrefs();
+    // v1899：先notify刷列表再走后续——删当前书时selectBook要加载数秒，
+    // notify押到最后=弹窗列表迟迟不变（TA 09:18：确认后没变化重开才变）
+    notifyListeners();
     if (name == currentBook) {
       if (bookList.isNotEmpty) {
         await selectBook(bookList.first);
@@ -2812,6 +2815,11 @@ class AppState extends ChangeNotifier {
     // v1896b：快照显式新建——Map.map若返回惰性视图会携带this无法发isolate
     // v1898：存量历史版本一并修剪（TA 08:08裁决只留最新——旧版本已各自
     // 落盘txt，json里不再保留versions=大书瘦身主刀）
+    // v1899：内存态同步清——修剪此前只清磁盘快照，历史版本弹窗读内存
+    // list=保存后弹窗仍显示43条旧版本（TA 09:18截图实证）
+    for (final w in writings.values) {
+      if (w.versions.isNotEmpty) w.versions.clear();
+    }
     final data = <String, Map<String, dynamic>>{};
     writings.forEach((k, v) {
       final d = v.toJson();
