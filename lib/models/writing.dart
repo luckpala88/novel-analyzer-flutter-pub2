@@ -14,6 +14,9 @@ class WritingItem {
   double temperature; // v361：生成时用的温度（txt备注用）
   bool draft; // v548：逐镜实时保存草稿标记（中断保留部分成果）
   String genMode; // v733：生成模式备注（"逐镜·自由"等，列表直显）
+  int appBuild; // v1903：生成时的APP版本号（TA 00:14：升级后标注跟着变不对——
+  // 版本标注应取生成时刻，渲染优先用本字段，0=旧数据未存回落当前）
+
 
   WritingItem({
     required this.key,
@@ -30,6 +33,7 @@ class WritingItem {
     this.temperature = 0.3,
     this.draft = false,
     this.genMode = '',
+    this.appBuild = 0,
   }) : versions = versions ?? [];
 
   factory WritingItem.fromJson(Map<String, dynamic> json) {
@@ -54,6 +58,7 @@ class WritingItem {
       temperature: (json['temperature'] ?? 0.3).toDouble(),
       draft: json['draft'] == true,
       genMode: (json['genMode'] ?? '').toString(),
+      appBuild: (json['appBuild'] ?? 0) as int,
     );
   }
 
@@ -71,5 +76,6 @@ class WritingItem {
     'model': model,
     'temperature': temperature,
     if (draft) 'draft': true,
+    if (appBuild > 0) 'appBuild': appBuild,
   };
 }

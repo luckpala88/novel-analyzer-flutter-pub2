@@ -1274,7 +1274,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
           // v871b：历史版本重写必须带备注（用版本自身model/temp快照，与
           // 生成时一致）——此前无备注重写=清残渣后历史版本txt备注消失
           // 的真凶（用户实测：刚创作有备注，之后"不能持久"）
-          final vNote = _txtNote(state, model: v.model, temp: v.temperature);
+          final vNote = _txtNote(state,
+              model: v.model, temp: v.temperature, build: v.appBuild); // v1903
           var vTxt = TextCleaner.indentParagraphs(
             TextCleaner.stripShotHeaders(cv),
           ); // v874：txt正文层缩进
@@ -2208,7 +2209,7 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${w.chapterRange} · ${w.content.length}字 · v${AppVersion.v}'
+          '${w.chapterRange} · ${w.content.length}字 · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
           '${w.createdAt != null ? ' · ${_fmtDateTime(w.createdAt!)}' : ''}'
           // v639：显示模型@温度（老条目model为空则不显示，不编造）
           '${w.model.isNotEmpty ? ' · ${w.model}@${w.temperature}' : ''}'
@@ -2421,6 +2422,7 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
         }
         draftItem = WritingItem(
           key: wkey0,
+          appBuild: AppVersion.build, // v1903
           arcKey: arcKey,
           sceneIdx: si,
           sceneName: sceneName,
@@ -3312,6 +3314,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
               // v1898：历史版本不再累积（TA 08:08裁决只留最新）
             }
             writing = WritingItem(
+              appBuild: AppVersion.build, // v1903
               key: wkey,
               arcKey: arcKey,
               sceneIdx: si,
@@ -3647,6 +3650,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
           }
         }
         final writing = WritingItem(
+          appBuild: AppVersion.build, // v1903
           key: wkey,
           arcKey: arcKey,
           sceneIdx: si,
@@ -4112,7 +4116,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                   children: [
                     Expanded(
                       child: Text(
-                        '${w.chapterRange} · ${w.content.length}字 · v${AppVersion.v}'
+                        '${w.chapterRange} · ${w.content.length}字 · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
                         '${w.createdAt != null ? " · ${_fmtDateTime(w.createdAt!)}" : ""}'
                         // v639：查看器同步显示模型@温度
                         '${w.model.isNotEmpty ? " · ${w.model}@${w.temperature}" : ""}'
@@ -4296,6 +4300,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                               final nv = (old?.version ?? 0) + 1;
                               state.writings[w.key] = WritingItem(
                                 key: w.key,
+                                appBuild: AppVersion.build, // v1903：导入时刻
                                 arcKey: w.arcKey,
                                 sceneIdx: w.sceneIdx,
                                 sceneName: w.sceneName,
@@ -4428,7 +4433,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                             child: Text(
                               '[模型：${w.model} · 温度${w.temperature}'
                               '${w.genMode.isNotEmpty ? " · ${w.genMode}" : ""}'
-                              ' · v${AppVersion.v}]',
+                              // v1903：版本=生成时刻（appBuild），升级后不再跟变
+                              ' · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}]',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: V469Style.textMuted,
@@ -4460,13 +4466,15 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
   }
 
   /// writingModelNote开关控制；model空=不备注。复制功能不复制此行
-  String? _txtNote(AppState state, {String model = '', Object? temp}) {
+  String? _txtNote(AppState state,
+      {String model = '', Object? temp, int? build}) {
     if (!state.writingModelNote || model.isEmpty) return null;
     final mode = [
       state.writingShotByShot ? '逐镜' : '非逐镜',
       _genModeLabel(state),
     ].join('·');
-    return '[模型：$model · 温度$temp · $mode · v${AppVersion.v}]';
+    // v1903：build=生成时存的APP版本（历史版本txt重写用它），null=当前
+    return '[模型：$model · 温度$temp · $mode · v${build ?? AppVersion.v}]';
   }
 
   /// v597：查看层内容归一化（渲染与分镜编辑定位必须同源）——
