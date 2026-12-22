@@ -2209,7 +2209,7 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
           overflow: TextOverflow.ellipsis,
         ),
         subtitle: Text(
-          '${w.chapterRange} · ${w.content.length}字 · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
+          '${w.chapterRange} · ${w.content.length}字 · 草稿v${w.version} · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
           '${w.createdAt != null ? ' · ${_fmtDateTime(w.createdAt!)}' : ''}'
           // v639：显示模型@温度（老条目model为空则不显示，不编造）
           '${w.model.isNotEmpty ? ' · ${w.model}@${w.temperature}' : ''}'
@@ -4116,7 +4116,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                   children: [
                     Expanded(
                       child: Text(
-                        '${w.chapterRange} · ${w.content.length}字 · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
+                        '${w.chapterRange} · ${w.content.length}字 · 草稿v${w.version} · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
                         '${w.createdAt != null ? " · ${_fmtDateTime(w.createdAt!)}" : ""}'
                         // v639：查看器同步显示模型@温度
                         '${w.model.isNotEmpty ? " · ${w.model}@${w.temperature}" : ""}'
@@ -4434,7 +4434,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                               '[模型：${w.model} · 温度${w.temperature}'
                               '${w.genMode.isNotEmpty ? " · ${w.genMode}" : ""}'
                               // v1903：版本=生成时刻（appBuild），升级后不再跟变
-                              ' · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}]',
+                              // v1907：补稿v号=草稿版本（与正文txt文件名_vNN对应）
+                              ' · 稿v${w.version} · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}]',
                               style: TextStyle(
                                 fontSize: 11,
                                 color: V469Style.textMuted,
