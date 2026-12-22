@@ -856,6 +856,10 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
 
   @override
   final ScrollController _sceneListCtl = ScrollController(); // v792：主列表滚动
+  final ScrollController _writingsListCtl =
+      ScrollController(); // v1911：已创作列表滚动条
+  final ScrollController _viewerBodyCtl =
+      ScrollController(); // v1911：查看器正文滚动条
   Timer? _scrollSaveTimer;
 
   void initState() {
@@ -951,6 +955,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
     }
     _scrollSaveTimer?.cancel();
     _sceneListCtl.dispose();
+    _writingsListCtl.dispose();
+    _viewerBodyCtl.dispose();
     super.dispose();
   }
 
@@ -1210,11 +1216,20 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
                                 children: [
                                   _buildGlobalReqPanel(state),
                                   Expanded(
-                                    child: ListView(
-                                      children: [
-                                        for (final w in writings)
-                                          _buildWritingCard(context, state, w),
-                                      ],
+                                    // v1911：垂直滚动条（与日志面板同款）
+                                    child: Scrollbar(
+                                      controller: _writingsListCtl,
+                                      child: ListView(
+                                        controller: _writingsListCtl,
+                                        children: [
+                                          for (final w in writings)
+                                            _buildWritingCard(
+                                              context,
+                                              state,
+                                              w,
+                                            ),
+                                        ],
+                                      ),
                                     ),
                                   ),
                                 ],
@@ -4426,9 +4441,12 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                       w.content = fixed;
                       state.saveWritings();
                     }
-                    return ListView(
-                      padding: const EdgeInsets.all(14),
-                      children: [
+                    return Scrollbar(
+                      controller: _viewerBodyCtl,
+                      child: ListView(
+                        controller: _viewerBodyCtl,
+                        padding: const EdgeInsets.all(14),
+                        children: [
                         // v873：正文顶部备注行（txt同款格式，模型空不显示）
                         if (w.model.isNotEmpty)
                           Padding(
@@ -4451,7 +4469,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                           item: w,
                           appState: state,
                         ),
-                      ],
+                        ],
+                      ),
                     );
                   }),
           ),

@@ -79,6 +79,8 @@ class _DetectionPageState extends State<DetectionPage>
   // v356：修改意见按文件隔离（path → 意见全文，持久化detect_reviews）
   final Map<String, String> _reviewByFile = {};
   Timer? _reviewSaveDebounce;
+  final ScrollController _mainScrollCtl =
+      ScrollController(); // v1911：主页面垂直滚动条
 
   /// v356：当前打开文件的path（无选中返回null）
   String? get _currentFilePath {
@@ -192,6 +194,7 @@ class _DetectionPageState extends State<DetectionPage>
 
   @override
   void dispose() {
+    _mainScrollCtl.dispose(); // v1911
     _rescanDebounce?.cancel(); // v264防抖句柄
     // v356：退出前把意见落盘（防抖中的也要立即写）
     _reviewSaveDebounce?.cancel();
@@ -1253,9 +1256,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                 ),
               ),
               Expanded(
-                child: SingleChildScrollView(
-                  child: Column(
-                    children: [
+                // v1911：垂直滚动条（与日志面板同款）
+                child: Scrollbar(
+                  controller: _mainScrollCtl,
+                  child: SingleChildScrollView(
+                    controller: _mainScrollCtl,
+                    child: Column(
+                      children: [
               // 文件列表（可折叠，默认展开；一创/二创筛选）
               // v379b：手动折叠行（替代ExpansionTile——紧凑+点文件自动收起）
               InkWell(
@@ -2085,6 +2092,7 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
               ),
               // 终端日志已合并到全局底部悬浮胶囊（信息出口合一）
                     ],
+                  ),
                   ),
                 ),
               ),
