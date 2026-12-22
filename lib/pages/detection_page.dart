@@ -1538,10 +1538,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                               TextButton(
                                 onPressed: () => _togglePauseTTS(state),
                                 style: TextButton.styleFrom(
+                                  visualDensity: VisualDensity.compact,
+                                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                   padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
+                                    horizontal: 5,
                                   ),
-                                  minimumSize: const Size(32, 26),
+                                  minimumSize: const Size(0, 24),
                                 ),
                                 child: Text(
                                   _ttsPaused ? '继续' : '暂停',
@@ -1555,10 +1557,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                         ? _stopTTS(state)
                                         : _startTTS(state),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                                 foregroundColor: _ttsPlaying
                                     ? const Color(0xFF8B6914)
                                     : null,
@@ -1576,10 +1580,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                     !state.nameReplaceEnabled,
                                   ),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                                 foregroundColor: state.nameReplaceEnabled
                                     ? const Color(0xFF8B6914)
                                     : Colors.grey,
@@ -1623,10 +1629,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 );
                               },
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                               ),
                               child: const Text(
                                 '复制',
@@ -1644,10 +1652,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 },
                               ),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                               ),
                               child: const Text(
                                 'A-',
@@ -1665,10 +1675,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 },
                               ),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                               ),
                               child: const Text(
                                 'A+',
@@ -1679,10 +1691,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                             TextButton(
                               onPressed: _switchMode,
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                                 foregroundColor: _pageMode
                                     ? Colors.green.shade700
                                     : null,
@@ -1697,10 +1711,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                   ? null
                                   : () => _findProblems(state, content),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(46, 26),
+                                minimumSize: const Size(0, 24),
                               ),
                               child: const Text(
                                 '找问题',
@@ -1714,10 +1730,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                   ? () => _nameCheck(state, content)
                                   : null,
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(46, 26),
+                                minimumSize: const Size(0, 24),
                               ),
                               child: const Text(
                                 '换名体检',
@@ -1730,10 +1748,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                   ? null
                                   : () => _zhuqueCheck(),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(46, 26),
+                                minimumSize: const Size(0, 24),
                               ),
                               child: Text(
                                 _zhuqueBusy ? '⏳检测中' : '🔬测浓度',
@@ -1745,10 +1765,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                   ? null
                                   : () => _rewrite(state, content),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                                 foregroundColor: V469Style.accent,
                               ),
                               child: const Text(
@@ -1764,10 +1786,12 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                             TextButton(
                               onPressed: () => _shareCurrentFile(),
                               style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 6,
+                                  horizontal: 4,
                                 ),
-                                minimumSize: const Size(32, 26),
+                                minimumSize: const Size(0, 24),
                                 foregroundColor: V469Style.accent,
                               ),
                               child: const Text(
@@ -1834,10 +1858,11 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                           tilePadding: const EdgeInsets.symmetric(
                             horizontal: 8,
                           ),
-                          title: const Text(
+                          // v1910：标题/结果随字号调整缩放（比正文小两号）
+                          title: Text(
                             '审核结果',
                             style: TextStyle(
-                              fontSize: 12,
+                              fontSize: _fontSize - 2,
                               fontWeight: FontWeight.w600,
                             ),
                           ),
@@ -1850,9 +1875,9 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                   onPressed: () => _mergeCheckLines(
                                     context.read<AppState>(),
                                   ),
-                                  child: const Text(
+                                  child: Text(
                                     '⤓ 并入映射表（同名跳过）',
-                                    style: TextStyle(fontSize: 12),
+                                    style: TextStyle(fontSize: _fontSize - 2),
                                   ),
                                 ),
                               ),
@@ -1873,7 +1898,7 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 child: SelectableText(
                                   _resultText,
                                   style: TextStyle(
-                                    fontSize: 12,
+                                    fontSize: _fontSize - 2,
                                     height: 1.5,
                                     color: V469Style.bodyText,
                                   ),
@@ -1892,8 +1917,8 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                 tilePadding: const EdgeInsets.symmetric(horizontal: 8),
                 title: Text(
                   '修改意见与素材${_reviewController.text.isNotEmpty ? "（${_reviewController.text.length}字）" : ""}',
-                  style: const TextStyle(
-                    fontSize: 12,
+                  style: TextStyle(
+                    fontSize: _fontSize - 2,
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -2010,9 +2035,9 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                           dense: true,
                           contentPadding: EdgeInsets.zero,
                           visualDensity: VisualDensity.compact,
-                          title: const Text(
+                          title: Text(
                             '原范文（场景切片前1000字）',
-                            style: TextStyle(fontSize: 12),
+                            style: TextStyle(fontSize: _fontSize - 2),
                           ),
                           value: state.writingImitateAuthor,
                           onChanged: (v) {
@@ -2030,15 +2055,28 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                             _reviewByFile[path] = v;
                             _persistReviews();
                           },
-                          decoration: const InputDecoration(
+                          // v1910：字色统一（TA 09:23）——label/hint=textMuted，
+                          // 输入文字=bodyText暖白，随字号调整缩放
+                          decoration: InputDecoration(
                             labelText: '修改意见（找问题后自动填入，可编辑）',
                             hintText: '对一创正文的审核意见和修改方向...\n如：1. 开头太慢热，加快节奏\n2. 美女出场太突兀，加铺垫',
+                            labelStyle: TextStyle(
+                              fontSize: _fontSize - 2,
+                              color: V469Style.textMuted,
+                            ),
+                            hintStyle: TextStyle(
+                              fontSize: _fontSize - 2,
+                              color: V469Style.textMuted,
+                            ),
                             border: OutlineInputBorder(),
                             isDense: true,
                           ),
                           maxLines: 5,
                           minLines: 2,
-                          style: const TextStyle(fontSize: 12),
+                          style: TextStyle(
+                            fontSize: _fontSize - 2,
+                            color: V469Style.bodyText,
+                          ),
                         ),
                       ],
                     ),
