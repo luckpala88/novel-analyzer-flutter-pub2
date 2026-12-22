@@ -1551,8 +1551,8 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                       Padding(
                         padding: const EdgeInsets.symmetric(horizontal: 8),
                         child: Wrap(
-                          spacing: 0,
-                          runSpacing: 0,
+                          spacing: 6,
+                          runSpacing: 4,
                           children: [
                             // TTS控制（对齐主页阅读器：朗读/停止+暂停/继续，播放中棕色）
                             if (_ttsPlaying)
@@ -1564,11 +1564,11 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                   padding: const EdgeInsets.symmetric(
                                     horizontal: 5,
                                   ),
-                                  minimumSize: const Size(0, 24),
+                                  minimumSize: const Size(0, 28),
                                 ),
                                 child: Text(
                                   _ttsPaused ? '继续' : '暂停',
-                                  style: const TextStyle(fontSize: 11),
+                                  style: const TextStyle(fontSize: 11.5),
                                 ),
                               ),
                             TextButton(
@@ -1581,16 +1581,16 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                                 foregroundColor: _ttsPlaying
                                     ? const Color(0xFF8B6914)
                                     : null,
                               ),
                               child: Text(
                                 _ttsPlaying ? '停止' : '朗读',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             // v388：换名开关——按映射表替换原著名后显示/复制/朗读
@@ -1604,16 +1604,16 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                                 foregroundColor: state.nameReplaceEnabled
                                     ? const Color(0xFF8B6914)
                                     : Colors.grey,
                               ),
                               child: Text(
                                 state.nameReplaceEnabled ? '换名✓' : '换名',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             // v382：复制按钮——复制当前文件全文（剥[模型/温度]头），点击正文可就地编辑
@@ -1653,13 +1653,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                               ),
                               child: const Text(
                                 '复制',
-                                style: TextStyle(fontSize: 11),
+                                style: TextStyle(fontSize: 11.5),
                               ),
                             ),
                             TextButton(
@@ -1676,13 +1676,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                               ),
                               child: const Text(
                                 'A-',
-                                style: TextStyle(fontSize: 11),
+                                style: TextStyle(fontSize: 11.5),
                               ),
                             ),
                             TextButton(
@@ -1699,13 +1699,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                               ),
                               child: const Text(
                                 'A+',
-                                style: TextStyle(fontSize: 11),
+                                style: TextStyle(fontSize: 11.5),
                               ),
                             ),
                             // 模式切换（v469 dt-mode-btn：📑翻页↔📜滚动）
@@ -1715,16 +1715,16 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                                 foregroundColor: _pageMode
                                     ? Colors.green.shade700
                                     : null,
                               ),
                               child: Text(
                                 _pageMode ? '📜滚动' : '📑翻页',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             TextButton(
@@ -1735,13 +1735,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                               ),
                               child: const Text(
                                 '找问题',
-                                style: TextStyle(fontSize: 11),
+                                style: TextStyle(fontSize: 11.5),
                               ),
                             ),
                             TextButton(
@@ -1754,13 +1754,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                               ),
                               child: const Text(
                                 '换名体检',
-                                style: TextStyle(fontSize: 11),
+                                style: TextStyle(fontSize: 11.5),
                               ),
                             ),
                             // v1756：朱雀AI浓度检测（着色当前正文）
@@ -1772,13 +1772,13 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                               ),
                               child: Text(
                                 _zhuqueBusy ? '⏳检测中' : '🔬测浓度',
-                                style: const TextStyle(fontSize: 11),
+                                style: const TextStyle(fontSize: 11.5),
                               ),
                             ),
                             TextButton(
@@ -1789,15 +1789,15 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                                 foregroundColor: V469Style.accent,
                               ),
                               child: const Text(
                                 '二创',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
@@ -1810,15 +1810,15 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                                 visualDensity: VisualDensity.compact,
                                 tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                                 padding: const EdgeInsets.symmetric(
-                                  horizontal: 4,
+                                  horizontal: 7,
                                 ),
-                                minimumSize: const Size(0, 24),
+                                minimumSize: const Size(0, 28),
                                 foregroundColor: V469Style.accent,
                               ),
                               child: const Text(
                                 '转发',
                                 style: TextStyle(
-                                  fontSize: 11,
+                                  fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
                                 ),
                               ),
