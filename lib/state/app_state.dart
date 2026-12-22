@@ -1489,6 +1489,27 @@ class AppState extends ChangeNotifier {
         }
       } catch (_) {}
     }
+    // v1905：版本号自愈——txt文件名_vNN后缀是版本事实源。v1896起
+    // writings.json走异步编码保存（治平板ANR），保存窗口内杀APP/保存失败
+    // =json版本回滚，下次生成重编同号覆盖上一版txt（TA 08:04实证：json停
+    // 在v44，gemini重生成又编v45覆盖deepseek的v45.txt）。此处扫目录取每键
+    // 最大txt版本抬平json，保下次生成必定递增
+    if (loadedFromJson) {
+      try {
+        for (final fname in storage.listFiles('${p}writings')) {
+          final head = RegExp(r'^弧线(.+?)_场景(\d+)_').firstMatch(fname);
+          if (head == null) continue;
+          final vm = RegExp(r'_v(\d+)\.txt$').firstMatch(fname);
+          final v = vm != null
+              ? int.tryParse(vm.group(1)!) ?? 1
+              : 1; // v1无后缀
+          final key =
+              '${head.group(1)}_${(int.tryParse(head.group(2)!) ?? 1) - 1}';
+          final it = writings[key];
+          if (it != null && v > it.version) it.version = v;
+        }
+      } catch (_) {}
+    }
     if (!loadedFromJson) {
       final wFiles = storage.listFiles('${p}writings');
       for (final fname in wFiles) {
