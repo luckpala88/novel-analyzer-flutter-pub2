@@ -4111,11 +4111,9 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                     height: 1.3,
                   ),
                 ),
-                // 元信息+工具按钮单行（元信息左对齐+按钮紧凑右排，v469阅读器样式）
-                Row(
-                  children: [
-                    Expanded(
-                      child: Text(
+                // v1909：元信息独占一行+工具按钮Wrap自动换行（TA 09:08
+                // 手机截图：单行Row超宽，测浓度截出屏幕）——按键同步改小
+                Text(
                         '${w.chapterRange} · ${w.content.length}字 · 草稿v${w.version} · v${w.appBuild > 0 ? w.appBuild : AppVersion.v}'
                         '${w.createdAt != null ? " · ${_fmtDateTime(w.createdAt!)}" : ""}'
                         // v639：查看器同步显示模型@温度
@@ -4130,7 +4128,12 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                       ),
-                    ),
+                    const SizedBox(height: 2),
+                    Wrap(
+                      spacing: 2,
+                      runSpacing: 0,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
                     TextButton(
                       onPressed: () => setState(
                         () {
@@ -4207,8 +4210,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                         }
                       },
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(40, 28),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 26),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                       ),
                       child: Text(
                         _viewerSavedFlash
@@ -4217,7 +4220,7 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                             ? '💾保存'
                             : '✎编辑',
                         style: TextStyle(
-                          fontSize: 12.5,
+                          fontSize: 11.5,
                           color: _viewerSavedFlash
                               ? const Color(0xFF16A34A)
                               : null,
@@ -4244,12 +4247,12 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                         }
                       },
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(40, 28),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 26),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                       ),
                       child: const Text(
                         '📋复制',
-                        style: TextStyle(fontSize: 12.5),
+                        style: TextStyle(fontSize: 11.5),
                       ),
                     ),
                     // v1898：导出（share_plus分享当前版txt）——TA 08:08：
@@ -4279,11 +4282,11 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                             text: '${w.sceneName} v${w.version}');
                       },
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(40, 28),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 26),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                       ),
                       child: const Text('📤导出',
-                          style: TextStyle(fontSize: 12.5)),
+                          style: TextStyle(fontSize: 11.5)),
                     ),
                     // v1898：导入txt成为本场景最新版本（历史版本已停累积）
                     TextButton(
@@ -4326,11 +4329,11 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                               _addLog('📥 已导入txt→v$nv（${impText.length}字 → ${pick.path}）');
                             },
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(40, 28),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 26),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                       ),
                       child: const Text('📥导入',
-                          style: TextStyle(fontSize: 12.5)),
+                          style: TextStyle(fontSize: 11.5)),
                     ),
                     // v1225：朱雀AI浓度检测（只测纯正文，结果直接着色正文段落）
                     TextButton(
@@ -4338,12 +4341,12 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                           ? null
                           : () => _zhuqueCheck(w, state),
                       style: TextButton.styleFrom(
-                        minimumSize: const Size(40, 28),
-                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        minimumSize: const Size(0, 26),
+                        padding: const EdgeInsets.symmetric(horizontal: 5),
                       ),
                       child: Text(
                         _zhuqueBusy ? '⏳检测中' : '🔬测浓度',
-                        style: const TextStyle(fontSize: 12.5),
+                        style: const TextStyle(fontSize: 11.5),
                       ),
                     ),
                     // v268：补缺失分镜按钮（结构在正文空的分镜逐个
@@ -4365,8 +4368,8 @@ Future<void> _generateAll(AppState state, {required bool skipCreated}) => TaskSc
                               ? null
                               : () => _fillMissingShots(state, w),
                           style: TextButton.styleFrom(
-                            minimumSize: const Size(40, 28),
-                            padding: const EdgeInsets.symmetric(horizontal: 6),
+                            minimumSize: const Size(0, 26),
+                            padding: const EdgeInsets.symmetric(horizontal: 5),
                           ),
                           child: Text(
                             _shotGenBusy ? '⏳补缺失' : '补缺失$miss镜',
