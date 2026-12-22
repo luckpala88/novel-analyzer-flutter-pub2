@@ -81,6 +81,8 @@ class _DetectionPageState extends State<DetectionPage>
   Timer? _reviewSaveDebounce;
   final ScrollController _mainScrollCtl =
       ScrollController(); // v1911：主页面垂直滚动条
+  final ScrollController _filesCtl =
+      ScrollController(); // v1912：文件列表细滚动条
 
   /// v356：当前打开文件的path（无选中返回null）
   String? get _currentFilePath {
@@ -195,6 +197,7 @@ class _DetectionPageState extends State<DetectionPage>
   @override
   void dispose() {
     _mainScrollCtl.dispose(); // v1911
+    _filesCtl.dispose(); // v1912
     _rescanDebounce?.cancel(); // v264防抖句柄
     // v356：退出前把意见落盘（防抖中的也要立即写）
     _reviewSaveDebounce?.cancel();
@@ -1347,7 +1350,16 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                               ),
                             ),
                           )
-                        : ListView.builder(
+                        : ConstrainedBox(
+                            // v1912：文件列表限高内部滚+细滚动条（TA 17:33：
+                            // 文件多了整页被撑太长，列表自己滚）
+                            constraints: const BoxConstraints(
+                              maxHeight: 340,
+                            ),
+                            child: Scrollbar(
+                              controller: _filesCtl,
+                              child: ListView.builder(
+                            controller: _filesCtl,
                             shrinkWrap: true,
                             padding: const EdgeInsets.all(8),
                             itemCount: _visibleFiles.length,
@@ -1483,6 +1495,8 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                               );
                             },
                           ),
+                        ),
+                      ),
                   ),
               // 进度
               if (_isProcessing)

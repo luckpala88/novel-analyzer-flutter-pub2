@@ -74,6 +74,15 @@ class _NovelAnalyzerAppState extends State<NovelAnalyzerApp> {
           surface: const Color(0xFFFFFFFF),
         ),
         scaffoldBackgroundColor: const Color(0xFFFAF7F2), // v318暖色背景
+        // v1912：滚动条全局统一细样式（TA 17:33：正文页粗灰条难看）
+        scrollbarTheme: ScrollbarThemeData(
+          thickness: WidgetStateProperty.all(3.5),
+          radius: const Radius.circular(3),
+          crossAxisMargin: 2,
+          thumbColor: WidgetStateProperty.all(
+            const Color(0x558B6914),
+          ),
+        ),
         cardColor: const Color(0xFFFFFFFF),
         // v1564：卡片统一描边（白天=淡轮廓）
         cardTheme: CardThemeData(
@@ -138,6 +147,15 @@ class _NovelAnalyzerAppState extends State<NovelAnalyzerApp> {
         // v1900：夜间底色加深到阅读器同款14110E（TA 22:50：1E1A15灰朦朦，
         // 电子书阅读背景更黑更好）——卡片26221C比底亮=轮廓仍可辨
         scaffoldBackgroundColor: const Color(0xFF000000), // v1901：夜间全纯黑（TA 22:56裁决）
+        // v1912：滚动条全局统一细样式（同白天）
+        scrollbarTheme: ScrollbarThemeData(
+          thickness: WidgetStateProperty.all(3.5),
+          radius: const Radius.circular(3),
+          crossAxisMargin: 2,
+          thumbColor: WidgetStateProperty.all(
+            const Color(0x44B9A68C),
+          ),
+        ),
         cardColor: const Color(0xFF26221C),
         // v1564：夜间卡片描边加亮一档（黑底上轮廓可辨）
         cardTheme: CardThemeData(
