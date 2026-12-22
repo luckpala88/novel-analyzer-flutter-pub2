@@ -779,7 +779,9 @@ class StorageService {
     );
     if (crAdj.isNotEmpty) fname += '_$crAdj';
     if (safeName.isNotEmpty) fname += '_$safeName';
-    if (version > 1) fname += '_v$version';
+    // v1906：一律带_vNN后缀（TA 08:14：文件名应与版本号对应——v1此前
+    // 无后缀与v45格式不统一；v1905自愈正则对有无后缀都兼容）
+    fname += '_v$version';
     fname += '.txt';
     return '${p}writings/$fname';
   }
