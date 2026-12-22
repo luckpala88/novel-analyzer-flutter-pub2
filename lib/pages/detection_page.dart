@@ -1862,15 +1862,20 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                               padding: const EdgeInsets.all(10),
                               constraints: const BoxConstraints(maxHeight: 300),
                               decoration: BoxDecoration(
-                                color: Colors.amber.shade50,
+                                // v1908：夜间跟随（TA 08:25截图：amber浅底+
+                                // 夜间浅字没法看）——夜间黑底暖白字，白天原样
+                                color: V469Style.isNight
+                                    ? const Color(0xFF14110E)
+                                    : Colors.amber.shade50,
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: SingleChildScrollView(
                                 child: SelectableText(
                                   _resultText,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
                                     height: 1.5,
+                                    color: V469Style.bodyText,
                                   ),
                                 ),
                               ),
