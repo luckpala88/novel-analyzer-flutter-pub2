@@ -549,8 +549,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       chapterRange = scenes[si].chapterRange;
     }
     if (name.isEmpty) name = '场景${si + 1}';
-    // v1915：拍类账目标注继承原著场景（与分镜页标题括注同源，TA 08:36）
-    final beatCls = si < scenes.length ? scenes[si].arcBeatClass : '';
+    // v1916：拍类账目标注——框架拍类行优先（改编可调整），缺省继承
+    // 原著场景arcBeatClass；与原著不同=改编调了节奏，用青蓝变色提示
+    final origCls = si < scenes.length ? scenes[si].arcBeatClass : '';
+    final frameCls = (sc['beat'] as String? ?? '').trim();
+    final beatCls = frameCls.isNotEmpty ? frameCls : origCls;
+    final beatChanged =
+        frameCls.isNotEmpty &&
+        origCls.isNotEmpty &&
+        frameCls.replaceAll(RegExp(r'\s+'), '') !=
+            origCls.replaceAll(RegExp(r'\s+'), '');
     final sKey = '${b['entryId']}\|$si';
     final cardKey = 'wbSc_${e.uid}_$si';
     // v1869：默认折叠（分镜页同款），点开持久化
@@ -631,14 +639,17 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                                 fontWeight: FontWeight.w400,
                               ),
                             ),
-                          // v1915：拍类账目标注（继承原著场景，分镜页同款）
+                          // v1916：拍类账目标注——金色=与分镜页一致，
+                          // 青蓝=改编调整过的拍类（一眼看出哪个改了）
                           if (beatCls.isNotEmpty)
                             TextSpan(
                               text: '（$beatCls）',
                               style: TextStyle(
                                 fontSize: 11,
                                 fontWeight: FontWeight.w600,
-                                color: V469Style.accent,
+                                color: beatChanged
+                                    ? const Color(0xFF3AA0C9)
+                                    : V469Style.accent,
                               ),
                             ),
                         ],
@@ -863,7 +874,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     for (final raw in lines) {
       final t = raw.trim();
       if (sceneRe.hasMatch(t)) {
-        scenes.add({'header': t, 'overviewLines': <String>[], 'choreo': '', 'lines': <String>[]});
+        scenes.add({'header': t, 'overviewLines': <String>[], 'choreo': '', 'beat': '', 'lines': <String>[]});
       } else if (scenes.isEmpty) {
         // 场景前的概述/改编说明进head（条目头部常显）
         final isTailMark = _isTailSection(t) &&
@@ -891,6 +902,13 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
         } else if (choreoRe.hasMatch(t) && scenes.last['inTail'] != true) {
           // v938：编排行单独提取常显（场景级表述层核心数据，不折叠）
           scenes.last['choreo'] = t.replaceFirst(choreoRe, '').trim();
+        } else if (RegExp(r'^[^一-龥\n]*拍类[：:]').hasMatch(t) &&
+            scenes.last['inTail'] != true) {
+          // v1916：拍类行提取（框架阶段产物，改编可调整——显示层与
+          // 原著arcBeatClass比对变色）
+          scenes.last['beat'] = t
+              .replaceFirst(RegExp(r'^[^一-龥\n]*拍类[：:]'), '')
+              .trim();
         } else if (_isTailSection(t)) {
           tail.add(raw);
           scenes.last['inTail'] = true;

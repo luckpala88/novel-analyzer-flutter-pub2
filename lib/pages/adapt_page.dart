@@ -404,6 +404,12 @@ class _AdaptPageState extends State<AdaptPage>
     // 只抓概述：单行，v1885五字段概述段在分镜合并时被清掉（TA 15:15
     // 实测：生成分镜后字段全没了）
     final oldSummary = _captureSummaryBlock(oldBlock);
+    // v1916：保留旧场景块的拍类行（框架产物，与概述段同命运——分镜
+    // 合并重拼时不带就丢；显示端靠它与原著比对变色）
+    final beatLine = RegExp(
+      r'^[^\u4e00-\u9fa5\n]*拍类[：:].*$',
+      multiLine: true,
+    ).firstMatch(oldBlock)?.group(0)?.trim();
     // 保留旧场景头的章节范围后缀（阶段B标题带"（第X-Y章）"，分镜填充输出不带）
     // v241：旧头可能带包裹引号（"场景1：xxx"）——容忍引号前缀+剥引号
     final oldHeaderLine = _stripWrapQuotes(
@@ -488,6 +494,19 @@ class _AdaptPageState extends State<AdaptPage>
                   '$sumLine\n'
                   '${newContent.substring(firstNl + 1)}';
       }
+    }
+    // v1916：拍类行重插（框架阶段产物）——紧跟场景头，先于概述段；
+    // 填充输出自带拍类行则不重复
+    if (beatLine != null &&
+        !RegExp(r'^[^\u4e00-\u9fa5\n]*拍类[：:]', multiLine: true).hasMatch(
+          newContent,
+        )) {
+      final firstNl = newContent.indexOf('\n');
+      newContent = firstNl < 0
+          ? '$newContent\n$beatLine'
+          : '${newContent.substring(0, firstNl + 1)}'
+                '$beatLine\n'
+                '${newContent.substring(firstNl + 1)}';
     }
     entry.content = TextCleaner.stripDecorativeEmoji('$head$newContent\n$tail');
         // v928b：写入函数内部直接刷新（防调用方漏通知）
