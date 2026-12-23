@@ -534,12 +534,23 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
     final hm = RegExp(r'场[景面]?\s*(\d+)\s*[：:】\]]\s*(.*)$').firstMatch(hdr);
     var name = (hm?.group(2) ?? '').trim();
     var chapterRange = '';
+    // v1915：剥离标题尾部（第X章/第X-Y章）——改编框架标题行自带章节
+    // 括注，与下方arcScenes落章范围重复（（第1章）（第1章）双括注）
+    final chM = RegExp(
+      '[（(]第[0-9一二三四五六七八九十百千\\-—~、]+章[）)]\\s*\$',
+    ).firstMatch(name);
+    if (chM != null && chM.end >= name.length - 1) {
+      chapterRange = name.substring(chM.start + 1, chM.end - 1);
+      name = name.substring(0, chM.start).trim();
+    }
     final scenes = state.arcScenes[akStr] ?? [];
     if (si < scenes.length) {
       if (name.isEmpty) name = scenes[si].name;
       chapterRange = scenes[si].chapterRange;
     }
     if (name.isEmpty) name = '场景${si + 1}';
+    // v1915：拍类账目标注继承原著场景（与分镜页标题括注同源，TA 08:36）
+    final beatCls = si < scenes.length ? scenes[si].arcBeatClass : '';
     final sKey = '${b['entryId']}\|$si';
     final cardKey = 'wbSc_${e.uid}_$si';
     // v1869：默认折叠（分镜页同款），点开持久化
@@ -618,6 +629,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                                 fontSize: 11,
                                 color: V469Style.textMuted,
                                 fontWeight: FontWeight.w400,
+                              ),
+                            ),
+                          // v1915：拍类账目标注（继承原著场景，分镜页同款）
+                          if (beatCls.isNotEmpty)
+                            TextSpan(
+                              text: '（$beatCls）',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: V469Style.accent,
                               ),
                             ),
                         ],
@@ -1725,24 +1746,23 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
               : (entry.constant ? '⭐' : '🔖'),
           style: const TextStyle(fontSize: 16),
         ),
+        // v1915：编辑态头=静态提示（原把名称/触发词TextField塞title/
+        // subtitle，浮动标签与输入框挤叠没法看——输入框挪进children）
         title: isEditing
-            ? TextField(
-                controller: _editCommentCtrl,
-                decoration: const InputDecoration(
-                  labelText: '名称',
-                  isDense: true,
-                ),
+            ? Text(
+                '✏️ 编辑中：${entry.comment}',
                 style: const TextStyle(fontSize: 13),
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
               )
             : Text(entry.comment, style: const TextStyle(fontSize: 13)),
         subtitle: isEditing
-            ? TextField(
-                controller: _editKeyCtrl,
-                decoration: const InputDecoration(
-                  labelText: '触发词（逗号分隔）',
-                  isDense: true,
+            ? Text(
+                '在下方修改名称 / 触发词 / 内容',
+                style: TextStyle(
+                  fontSize: 10,
+                  color: V469Style.accent,
                 ),
-                style: const TextStyle(fontSize: 10),
               )
             : Text(
                 'order:${entry.order}'
@@ -1756,6 +1776,30 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
+                // v1915：编辑态名称/触发词输入框（从title/subtitle挪入，
+                // Outline描边+间距，不再挤叠）
+                if (isEditing) ...[
+                  TextField(
+                    controller: _editCommentCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '名称',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    style: const TextStyle(fontSize: 13),
+                  ),
+                  const SizedBox(height: 8),
+                  TextField(
+                    controller: _editKeyCtrl,
+                    decoration: const InputDecoration(
+                      labelText: '触发词（逗号分隔）',
+                      isDense: true,
+                      border: OutlineInputBorder(),
+                    ),
+                    style: const TextStyle(fontSize: 11),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (!isEditing && entry.key.isNotEmpty)
                   Padding(
                     padding: const EdgeInsets.only(bottom: 4),
