@@ -420,26 +420,7 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                   ),
                 ),
                 const Spacer(),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => _startEdit(e),
-                  // v1917：图标加大+触控内边距（TA 10:43——太小难点）
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
-                    ),
-                    child: Icon(
-                      Icons.edit,
-                      size: 19,
-                      color: V469Style.textSec,
-                    ),
-                  ),
-                ),
-                // v1881c：炸开路径补删除入口——v1869炸开渲染替换了原
-                // ExpansionTile条目卡（编辑/删除按钮行没了，TA 12:24
-                // 实测找不到删除）
-                const SizedBox(width: 10),
+                // v1918：删除放左编辑放右（远离角落误触）+图标再加大间距拉开
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () async {
@@ -475,13 +456,32 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                   },
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 6,
-                      vertical: 4,
+                      horizontal: 9,
+                      vertical: 6,
                     ),
                     child: Icon(
                       Icons.delete_outline,
-                      size: 19,
+                      size: 23,
                       color: Colors.red.withOpacity(0.75),
+                    ),
+                  ),
+                ),
+                // v1881c：炸开路径补删除入口——v1869炸开渲染替换了原
+                // ExpansionTile条目卡（编辑/删除按钮行没了，TA 12:24
+                // 实测找不到删除）
+                const SizedBox(width: 18),
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => _startEdit(e),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 9,
+                      vertical: 6,
+                    ),
+                    child: Icon(
+                      Icons.edit,
+                      size: 23,
+                      color: V469Style.textSec,
                     ),
                   ),
                 ),
@@ -1896,20 +1896,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                         onPressed: () => _saveEdit(state, entry),
                       ),
                     ] else ...[
-                      TextButton.icon(
-                        icon: const Icon(Icons.edit, size: 14),
-                        label: const Text('编辑', style: TextStyle(fontSize: 12)),
-                        onPressed: () => _startEdit(entry),
-                      ),
+                      // v1918：删除放左编辑放右（防误触删除）+加大+拉开
                       TextButton.icon(
                         icon: const Icon(
                           Icons.delete,
-                          size: 14,
+                          size: 17,
                           color: Colors.red,
                         ),
                         label: const Text(
                           '删除',
-                          style: TextStyle(fontSize: 12, color: Colors.red),
+                          style: TextStyle(fontSize: 13, color: Colors.red),
                         ),
                         onPressed: () {
                           state.worldBook!.entries.remove(entry.uid);
@@ -1919,6 +1915,12 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                           state.saveWorldBook();
                           state.refresh();
                         },
+                      ),
+                      const SizedBox(width: 10),
+                      TextButton.icon(
+                        icon: const Icon(Icons.edit, size: 17),
+                        label: const Text('编辑', style: TextStyle(fontSize: 13)),
+                        onPressed: () => _startEdit(entry),
                       ),
                     ],
                   ],

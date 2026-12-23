@@ -1705,9 +1705,11 @@ class _ChatPageState extends State<ChatPage>
                       ),
                     ),
                   ),
-                  const SizedBox(width: 6),
+                  const SizedBox(width: 8),
+                  // v1918：发送键加大（TA 03:44——小键难按准）
                   MiniButton(
                     label: '发送',
+                    big: true,
                     primary: false, // v1560统一描边：颜色只留给开关态胶囊
                     onTap: _sending ? null : () => _send(state),
                   ),

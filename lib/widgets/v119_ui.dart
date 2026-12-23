@@ -17,6 +17,7 @@ class MiniButton extends StatelessWidget {
   final bool compact; // v990：更紧凑（聊天页气泡操作行用）
   final bool dense; // v1537：再缩一档（聊天页操作行/楼层删除，用户要求缩小一点点）
   final bool? enabled; // v993：强制可用外观（PopupMenu包裹的键onTap=null但可用）
+  final bool big; // v1918：大号键（聊天发送——TA 03:44反馈小键难按准）
 
   const MiniButton({
     super.key,
@@ -27,6 +28,7 @@ class MiniButton extends StatelessWidget {
     this.compact = false,
     this.dense = false,
     this.enabled,
+    this.big = false,
   });
 
   /// v993：可用外观判断——enabled显式指定优先，否则由onTap推断
@@ -82,25 +84,27 @@ class MiniButton extends StatelessWidget {
     }
     return Material(
       color: Colors.transparent,
-      borderRadius: BorderRadius.circular(dense ? 9 : 12),
+      borderRadius: BorderRadius.circular(big ? 14 : (dense ? 9 : 12)),
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(dense ? 9 : 12),
+        borderRadius: BorderRadius.circular(big ? 14 : (dense ? 9 : 12)),
         child: Container(
+          // v1918：big档=发送键加大（字号13.5+内边距16/9，触控面积翻倍）
           padding: EdgeInsets.symmetric(
-                horizontal: dense ? 6 : 8, vertical: dense ? 2 : 3),
+              horizontal: big ? 16 : (dense ? 6 : 8),
+              vertical: big ? 9 : (dense ? 2 : 3)),
           decoration: BoxDecoration(
             border: Border.all(
               color: _looksEnabled
                   ? cs.outline.withOpacity(0.5)
                   : Colors.grey.withOpacity(0.3),
             ),
-            borderRadius: BorderRadius.circular(dense ? 9 : 12),
+            borderRadius: BorderRadius.circular(big ? 14 : (dense ? 9 : 12)),
           ),
           child: Text(
             label,
             style: TextStyle(
-              fontSize: dense ? 9 : 10,
+              fontSize: big ? 13.5 : (dense ? 9 : 10),
               color: _looksEnabled ? cs.onSurface : Colors.grey,
             ),
           ),
