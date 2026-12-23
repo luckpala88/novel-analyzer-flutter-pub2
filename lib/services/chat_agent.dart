@@ -40,6 +40,8 @@ const String agentToolDoc = '''
 18. {"tool":"get_writings"} —— 列出已生成正文（只读）：每条=弧线/场景号+场景名+字数+生成模式+版本数+创建时间。用户说"列一下已创作的正文/哪些场景写过了"用这个
 19. {"tool":"get_writing","args":{"arc":1,"scene":2,"full":"0"}} —— 读已生成正文（只读）：arc=弧线号，scene=该弧线内场景序号；返回的永远是当前最新版本（v号在输出里）；默认只回前800字+总字数+分镜结构行摘要，full="1"返回全文。用户说"看看创作的正文/最新的正文/场景N写得怎么样/把某场景正文给我看"用这个——必须现场调用取最新，禁止引用对话早前提到的版本内容；读分析侧切片用get_scene、读原著分镜用get_shots
 20. {"tool":"save_draft_txt","args":{"title":"标题","content":"正文全文"}} —— 讨论稿落盘（写txt）：把聊定的讨论稿正文完整写入当前书的writings目录，文件名带"讨论"前缀+模型名，txt头部注明讨论稿标题/生成模型/温度/时间/字数。用户说"把这段讨论稿存下来/生成讨论稿正文写成txt"时用这个；content必须是完整正文全文（可长），title是简短标题三件套（只读，v1746；v1821按层分流）：返回该弧线的原著输入+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编设定（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）；layer=原著输入分层（可省：带scene默认scene层=弧线概述+命题链+本场景概述与分镜拍类链；不带scene默认arc层=弧线概述+命题链；layer="shot"=分镜页全文含拍名·主题·扣题·庸笔·妙笔——只有分镜层讨论才需要）。讨论改编、聊改编设定、问"原著这道题怎么换设定写"时先调这个，弧线层讨论别用layer=shot翻分镜笔法
+21. {"tool":"get_name_map"} —— 读名称映射表（只读）：全书级"原著名→新名（定位）"对照表全文+起名要求+手动锁定行清单+二创替换开关。用户问"现在的名字映射是什么/谁被映射成了什么名"时用
+22. {"tool":"set_name_map","args":{"op":"add|update|delete|set","from":"原著名","to":"新名（定位）","text":"整表全文(set专用)"}} —— 改名称映射表（写类，需用户确认）：add=加一行（已有同左列则覆盖右列）；update=改右列（没有该左列则新增）；delete=按左列删行；set=整表替换。聊天里改动过的行自动锁定（映射重拟时右列不动）。用户说"把X映射成Y/把映射表里X的名字改成Y/删掉X的映射"时用
 规则：一次只发一个指令，发出后停止等待结果；任务完成后用自然语言汇报结果；用户闲聊时不要发指令；问功能用法/注意点/文件路径时先用query_help查手册再答。
 ''';
 
@@ -253,7 +255,7 @@ AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> 
 }
 
 /// 是否写类工具（需确认）
-const List<String> writeTools = ['switch_book', 'start_batch_shots', 'update_style'];
+const List<String> writeTools = ['switch_book', 'start_batch_shots', 'update_style', 'set_name_map'];
 
 /// 执行工具（已过确认环节）
 Future<AgentToolResult> runTool(AppState state, String tool,
@@ -624,11 +626,110 @@ Future<AgentToolResult> runTool(AppState state, String tool,
       state.refresh(); // v1526：世界书直写落盘即刷新
       return AgentToolResult(tool, true,
           '已写入弧线$reqArc${layer == 'scene' || layer == 'shot' ? '${layer == 'shot' ? '分镜' : '场景'}${(args['scene'] as num?)?.toInt()}' : ''}用户改编设定（${req.length}字）——改编页可见');
+    case 'get_name_map': // v1919：读名称映射表（只读）
+      return _getNameMap(state, tool);
+    case 'set_name_map': // v1919：改名称映射表（写类，UI侧确认）
+      return _setNameMap(state, tool, args);
     default:
       return AgentToolResult(tool, false, '未知工具：$tool');
   }
 }
 
+
+/// v1919：聊天读名称映射表（只读）——映射行+起名要求+手动锁定行+二创替换开关
+AgentToolResult _getNameMap(AppState state, String tool) {
+  final wb = state.worldBook ?? WorldBook();
+  final map = wb.nameMapping.trim();
+  final rows = map.isEmpty
+      ? 0
+      : RegExp(r'^\s*([^\s→>]+?)\s*[→>]\s*(.+)$', multiLine: true)
+          .allMatches(map)
+          .length;
+  final buf = StringBuffer()
+    ..writeln('名称映射表（$rows行）：')
+    ..writeln(map.isEmpty ? '（空——尚未生成映射表）' : map);
+  final req = wb.nameMapReq.trim();
+  buf.writeln('起名要求：${req.isEmpty ? '（无）' : req}');
+  if (wb.nameMapManual.isNotEmpty) {
+    buf.writeln('手动锁定行（重拟右列时不动）：${wb.nameMapManual.join('、')}');
+  }
+  buf.writeln('二创名称替换开关：${state.nameReplaceEnabled ? '开' : '关'}');
+  return AgentToolResult(tool, true, buf.toString().trim());
+}
+
+/// v1919：聊天改名称映射表——add/update/delete/set四种操作；聊天改动自动
+/// 进nameMapManual锁定（与UI手动添加同待遇：映射重拟时右列不动，防覆盖）
+AgentToolResult _setNameMap(
+  AppState state,
+  String tool,
+  Map<String, dynamic> args,
+) {
+  final wb = state.worldBook ?? WorldBook();
+  final op = (args['op'] ?? '').toString().trim();
+  final from = (args['from'] ?? '').toString().trim();
+  final to = (args['to'] ?? '').toString().trim();
+  final text = (args['text'] ?? '').toString().trim();
+  final rowRe = RegExp(r'^\s*([^\s→>]+?)\s*[→>]\s*(.+)$', multiLine: true);
+  final lines = wb.nameMapping.split('\n');
+  var done = '';
+  switch (op) {
+    case 'set':
+      if (text.isEmpty) {
+        return AgentToolResult(tool, false, 'op=set缺少text（整表全文）');
+      }
+      wb.nameMapping = text.trim();
+      done = '整表替换';
+      break;
+    case 'add':
+    case 'update':
+      if (from.isEmpty || to.isEmpty) {
+        return AgentToolResult(tool, false, 'op=$op缺少from或to参数');
+      }
+      var hit = false;
+      final out = <String>[];
+      for (final line in lines) {
+        final m = rowRe.firstMatch(line);
+        if (m != null && m.group(1)!.trim() == from) {
+          out.add('$from→$to'); // 已有同左列：覆盖右列
+          hit = true;
+        } else {
+          out.add(line);
+        }
+      }
+      if (!hit) out.add('$from→$to'); // 新增行（add或update未命中）
+      wb.nameMapping = out.join('\n');
+      wb.nameMapManual.add(from); // 锁定：重拟右列时不动
+      done = '${op == 'add' ? '新增' : '更新'}「$from→$to」（已锁定，重拟右列时不动）';
+      break;
+    case 'delete':
+      if (from.isEmpty) {
+        return AgentToolResult(tool, false, 'op=delete缺少from');
+      }
+      final out = <String>[];
+      var hit = 0;
+      for (final line in lines) {
+        final m = rowRe.firstMatch(line);
+        if (m != null && m.group(1)!.trim() == from) {
+          hit++;
+          continue;
+        }
+        out.add(line);
+      }
+      if (hit == 0) {
+        return AgentToolResult(tool, false, '映射表中没有左列「$from」的行');
+      }
+      wb.nameMapping = out.join('\n');
+      wb.nameMapManual.remove(from);
+      done = '删除「$from」（$hit行）';
+      break;
+    default:
+      return AgentToolResult(tool, false, '未知op：$op（可用add/update/delete/set）');
+  }
+  state.saveWorldBook();
+  state.refresh(); // v1526：世界书直写落盘即刷新
+  final rows = rowRe.allMatches(wb.nameMapping).length;
+  return AgentToolResult(tool, true, '映射表已$done，现共$rows行');
+}
 
 /// v1346：全书章节库原文搜索（含未扫描章节）
 AgentToolResult _searchBook(AppState state, String tool, String kw) {

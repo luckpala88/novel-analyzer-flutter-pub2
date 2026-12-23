@@ -1177,7 +1177,13 @@ class _ChatPageState extends State<ChatPage>
   }
 
   // v840：写类工具（需确认）
-  static const _writeTools = {'switch_book', 'start_batch_shots', 'save_adapt_req'};
+  // v1919：+set_name_map（改名称映射表）
+  static const _writeTools = {
+    'switch_book',
+    'start_batch_shots',
+    'save_adapt_req',
+    'set_name_map',
+  };
 
   Future<bool> _confirmTool(
       AppState state, String tool, Map<String, dynamic> args) async {
@@ -1187,7 +1193,9 @@ class _ChatPageState extends State<ChatPage>
             ? '启动批量拆分镜（长任务，当前书全部已划分未拆场景）'
             : tool == 'save_adapt_req'
                 ? '把聊定的改编设定写入「弧线${args['arc'] ?? '?'}${args['layer'] == 'scene' ? '场景${args['scene'] ?? '?'}' : ''}」用户改编设定：\n${args['requirement'] ?? ''}'
-                : '$tool ${args.toString()}';
+                : tool == 'set_name_map'
+                    ? '修改名称映射表：op=${args['op'] ?? '?'}${(args['from'] ?? '').toString().isNotEmpty ? '，左列「${args['from']}」' : ''}${(args['to'] ?? '').toString().isNotEmpty ? '→「${args['to']}」' : ''}${(args['text'] ?? '').toString().trim().isNotEmpty ? '\n整表全文：\n${args['text']}' : ''}'
+                    : '$tool ${args.toString()}';
     final ok = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
