@@ -423,16 +423,23 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () => _startEdit(e),
-                  child: Icon(
-                    Icons.edit,
-                    size: 14,
-                    color: V469Style.textSec,
+                  // v1917：图标加大+触控内边距（TA 10:43——太小难点）
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Icon(
+                      Icons.edit,
+                      size: 19,
+                      color: V469Style.textSec,
+                    ),
                   ),
                 ),
                 // v1881c：炸开路径补删除入口——v1869炸开渲染替换了原
                 // ExpansionTile条目卡（编辑/删除按钮行没了，TA 12:24
                 // 实测找不到删除）
-                const SizedBox(width: 12),
+                const SizedBox(width: 10),
                 GestureDetector(
                   behavior: HitTestBehavior.opaque,
                   onTap: () async {
@@ -466,10 +473,16 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                     state.saveWorldBook();
                     state.refresh();
                   },
-                  child: Icon(
-                    Icons.delete_outline,
-                    size: 14,
-                    color: Colors.red.withOpacity(0.75),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 6,
+                      vertical: 4,
+                    ),
+                    child: Icon(
+                      Icons.delete_outline,
+                      size: 19,
+                      color: Colors.red.withOpacity(0.75),
+                    ),
                   ),
                 ),
               ],
@@ -1750,6 +1763,9 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
       margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       child: ExpansionTile(
         key: _tileKey('wb_entry_${entry.uid}'),
+        // v1917：编辑态默认展开（TA截图实锤：点✏️进入编辑卡还折叠着
+        // 很怪异——initiallyExpanded随isEditing走，保存/取消回落折叠）
+        initiallyExpanded: isEditing,
         onExpansionChanged: (v) {
           if (v) _scrollTileToTop('wb_entry_${entry.uid}');
         },
@@ -1858,13 +1874,25 @@ const SizedBox(width: 8), // Wrap内Spacer失效，用定宽占位
                   children: [
                     if (isEditing) ...[
                       TextButton.icon(
-                        icon: const Icon(Icons.close, size: 14),
-                        label: const Text('取消', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.close, size: 13),
+                        // v1917：按钮紧凑化+两键拉开间距（TA 10:43）
+                        style: TextButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          minimumSize: const Size(0, 30),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        label: const Text('取消', style: TextStyle(fontSize: 11)),
                         onPressed: _cancelEdit,
                       ),
+                      const SizedBox(width: 14),
                       FilledButton.icon(
-                        icon: const Icon(Icons.check, size: 14),
-                        label: const Text('保存', style: TextStyle(fontSize: 12)),
+                        icon: const Icon(Icons.check, size: 13),
+                        style: FilledButton.styleFrom(
+                          visualDensity: VisualDensity.compact,
+                          minimumSize: const Size(0, 30),
+                          padding: const EdgeInsets.symmetric(horizontal: 8),
+                        ),
+                        label: const Text('保存', style: TextStyle(fontSize: 11)),
                         onPressed: () => _saveEdit(state, entry),
                       ),
                     ] else ...[
