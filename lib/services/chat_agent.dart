@@ -42,6 +42,8 @@ const String agentToolDoc = '''
 20. {"tool":"save_draft_txt","args":{"title":"标题","content":"正文全文"}} —— 讨论稿落盘（写txt）：把聊定的讨论稿正文完整写入当前书的writings目录，文件名带"讨论"前缀+模型名，txt头部注明讨论稿标题/生成模型/温度/时间/字数。用户说"把这段讨论稿存下来/生成讨论稿正文写成txt"时用这个；content必须是完整正文全文（可长），title是简短标题三件套（只读，v1746；v1821按层分流）：返回该弧线的原著输入+上层已改编数据（弧线改编条目，带scene时附该场景改编块）+当前改编设定（全局/弧线/场景/映射表）+前情提要（弧线1到N-1已改编内容）。arc必填；scene=该弧线内场景序号（可省）；layer=原著输入分层（可省：带scene默认scene层=弧线概述+命题链+本场景概述与分镜拍类链；不带scene默认arc层=弧线概述+命题链；layer="shot"=分镜页全文含拍名·主题·扣题·庸笔·妙笔——只有分镜层讨论才需要）。讨论改编、聊改编设定、问"原著这道题怎么换设定写"时先调这个，弧线层讨论别用layer=shot翻分镜笔法
 21. {"tool":"get_name_map"} —— 读名称映射表（只读）：全书级"原著名→新名（定位）"对照表全文+起名要求+手动锁定行清单+二创替换开关。用户问"现在的名字映射是什么/谁被映射成了什么名"时用
 22. {"tool":"set_name_map","args":{"op":"add|update|delete|set","from":"原著名","to":"新名（定位）","text":"整表全文(set专用)"}} —— 改名称映射表（写类，需用户确认）：add=加一行（已有同左列则覆盖右列）；update=改右列（没有该左列则新增）；delete=按左列删行；set=整表替换。聊天里改动过的行自动锁定（映射重拟时右列不动）。用户说"把X映射成Y/把映射表里X的名字改成Y/删掉X的映射"时用
+23. {"tool":"get_wb_entry","args":{"name":"弧线1"}} —— 读世界书条目（只读）：name=条目名（支持模糊匹配），留空=列出全部条目清单；命中多条或没命中时返回候选名单；返回条目完整content（超4000字截断并注明总字数——修改时不必读全文，直接用edit_wb_entry的find/replace精准修改）
+24. {"tool":"edit_wb_entry","args":{"name":"场景2","op":"replace|append|set_comment","find":"条目里的原文片段","replace":"替换后的新文本","text":"追加内容或新条目名"}} —— 修改世界书条目（写类，需用户确认）：replace=把条目content里的"find"片段替换为replace（find必须在条目里唯一命中，零命中或多处命中都会报错并提示补充上下文）；append=在content末尾另起一段追加text；set_comment=把条目名改为text。用户说"把世界书里某条目的某某改成某某/给某条目补一段/把某条目改名"时用；改之前先用get_wb_entry看一眼条目内容形态再动手
 规则：一次只发一个指令，发出后停止等待结果；任务完成后用自然语言汇报结果；用户闲聊时不要发指令；问功能用法/注意点/文件路径时先用query_help查手册再答。
 ''';
 
@@ -258,7 +260,7 @@ AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> 
 }
 
 /// 是否写类工具（需确认）
-const List<String> writeTools = ['switch_book', 'start_batch_shots', 'update_style', 'set_name_map'];
+const List<String> writeTools = ['switch_book', 'start_batch_shots', 'update_style', 'set_name_map', 'edit_wb_entry'];
 
 /// 执行工具（已过确认环节）
 Future<AgentToolResult> runTool(AppState state, String tool,
@@ -633,6 +635,10 @@ Future<AgentToolResult> runTool(AppState state, String tool,
       return _getNameMap(state, tool);
     case 'set_name_map': // v1919：改名称映射表（写类，UI侧确认）
       return _setNameMap(state, tool, args);
+    case 'get_wb_entry': // v1927：读世界书条目（只读）
+      return _getWbEntry(state, tool, args);
+    case 'edit_wb_entry': // v1927：改世界书条目（写类，UI侧确认）
+      return _editWbEntry(state, tool, args);
     default:
       return AgentToolResult(tool, false, '未知工具：$tool');
   }
@@ -758,4 +764,110 @@ AgentToolResult _searchBook(AppState state, String tool, String kw) {
   }
   return AgentToolResult(tool, true,
       '「$kw」在章节库命中${hits.length}章${hits.length >= 30 ? '（截断）' : ''}：\n\n${hits.join('\n\n')}');
+}
+
+/// v1927：按条目名定位世界书条目——精确匹配优先，其次模糊（comment包含）；
+/// 零命中/多命中返回候选名单让AI消歧
+List<WBEntry> _locateWbEntries(WorldBook wb, String name) {
+  final exact = <WBEntry>[];
+  final fuzzy = <WBEntry>[];
+  wb.entries.forEach((_, e) {
+    if (e.comment == name) {
+      exact.add(e);
+    } else if (e.comment.contains(name)) {
+      fuzzy.add(e);
+    }
+  });
+  return exact.isNotEmpty ? exact : fuzzy;
+}
+
+/// v1927：聊天读世界书条目（只读）——name空=列清单；命中=返回完整content
+/// （超4000字截断注明总长，修改走find/replace无需读全文）
+AgentToolResult _getWbEntry(AppState state, String tool, Map<String, dynamic> args) {
+  final wb = state.worldBook;
+  if (wb == null || wb.entries.isEmpty) {
+    return AgentToolResult(tool, true, '当前书世界书为空');
+  }
+  final name = (args['name'] ?? '').toString().trim();
+  if (name.isEmpty) {
+    final names = wb.entries.values.map((e) => '「${e.comment}」(${e.content.length}字)').toList();
+    final shown = names.length > 100 ? names.take(100).join('\n') + '\n…（共${names.length}条，其余略）' : names.join('\n');
+    return AgentToolResult(tool, true, '世界书共${names.length}条：\n$shown');
+  }
+  final hits = _locateWbEntries(wb, name);
+  if (hits.isEmpty) {
+    final names = wb.entries.values.map((e) => e.comment).take(30).join('、');
+    return AgentToolResult(tool, false, '没有找到条目「$name」。现有条目（前30）：$names');
+  }
+  if (hits.length > 1) {
+    return AgentToolResult(tool, false,
+        '「$name」命中${hits.length}条：「${hits.map((e) => e.comment).take(8).join('」「')}」…——请用更完整的条目名');
+  }
+  final e = hits.first;
+  var c = e.content;
+  if (c.length > 4000) c = '${c.substring(0, 4000)}…（后略，共${e.content.length}字——修改不必读全文，直接edit_wb_entry精准替换）';
+  return AgentToolResult(tool, true, '条目「${e.comment}」（触发词：${e.key}｜${e.content.length}字）\n——\n$c');
+}
+
+/// v1927：聊天改世界书条目（写类）——replace（find片段唯一命中才动手）/
+/// append（末尾另起一段）/set_comment；改完落盘+刷新
+AgentToolResult _editWbEntry(AppState state, String tool, Map<String, dynamic> args) {
+  final wb = state.worldBook;
+  if (wb == null || wb.entries.isEmpty) {
+    return AgentToolResult(tool, false, '当前书世界书为空，没有可改的条目');
+  }
+  final name = (args['name'] ?? '').toString().trim();
+  final op = (args['op'] ?? 'replace').toString().trim();
+  final find = (args['find'] ?? '').toString();
+  final replace = (args['replace'] ?? '').toString();
+  final text = (args['text'] ?? '').toString().trim();
+  if (name.isEmpty) {
+    return AgentToolResult(tool, false, '缺少name参数（条目名）');
+  }
+  final hits = _locateWbEntries(wb, name);
+  if (hits.isEmpty) {
+    return AgentToolResult(tool, false, '没有找到条目「$name」——先用get_wb_entry列清单确认条目名');
+  }
+  if (hits.length > 1) {
+    return AgentToolResult(tool, false,
+        '「$name」命中${hits.length}条：「${hits.map((e) => e.comment).take(8).join('」「')}」…——请用更完整的条目名');
+  }
+  final e = hits.first;
+  final before = e.content.length;
+  switch (op) {
+    case 'append':
+      if (text.isEmpty) return AgentToolResult(tool, false, 'append需要text参数（追加内容）');
+      e.content = e.content.endsWith('\n') || e.content.isEmpty
+          ? '${e.content}$text'
+          : '${e.content}\n$text';
+      break;
+    case 'set_comment':
+      if (text.isEmpty) return AgentToolResult(tool, false, 'set_comment需要text参数（新条目名）');
+      final old = e.comment;
+      e.comment = text;
+      state.saveWorldBook();
+      state.refresh();
+      return AgentToolResult(tool, true, '已把条目「$old」改名为「$text」');
+    case 'replace':
+      if (find.trim().isEmpty || replace.isEmpty) {
+        return AgentToolResult(tool, false, 'replace需要find（原文片段）和replace（新文本）参数');
+      }
+      final n = find.allMatches(e.content).length;
+      if (n == 0) {
+        return AgentToolResult(tool, false,
+            'find片段在「${e.comment}」里零命中——先用get_wb_entry读条目原文，给更准确的片段');
+      }
+      if (n > 1) {
+        return AgentToolResult(tool, false,
+            'find片段在「${e.comment}」里命中$n处——补充上下文让片段唯一后再改');
+      }
+      e.content = e.content.replaceFirst(find, replace);
+      break;
+    default:
+      return AgentToolResult(tool, false, '未知op=$op（可用：replace/append/set_comment）');
+  }
+  state.saveWorldBook();
+  state.refresh(); // 世界书直写落盘即刷新
+  return AgentToolResult(tool, true,
+      '已修改条目「${e.comment}」（$op，${before}字→${e.content.length}字）——世界书已更新');
 }

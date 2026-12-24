@@ -1183,6 +1183,7 @@ class _ChatPageState extends State<ChatPage>
     'start_batch_shots',
     'save_adapt_req',
     'set_name_map',
+    'edit_wb_entry',
   };
 
   Future<bool> _confirmTool(
@@ -1194,7 +1195,9 @@ class _ChatPageState extends State<ChatPage>
             : tool == 'save_adapt_req'
                 ? '把聊定的改编设定写入「弧线${args['arc'] ?? '?'}${args['layer'] == 'scene' ? '场景${args['scene'] ?? '?'}' : ''}」用户改编设定：\n${args['requirement'] ?? ''}'
                 : tool == 'set_name_map'
-                    ? '修改名称映射表：op=${args['op'] ?? '?'}${(args['from'] ?? '').toString().isNotEmpty ? '，左列「${args['from']}」' : ''}${(args['to'] ?? '').toString().isNotEmpty ? '→「${args['to']}」' : ''}${(args['text'] ?? '').toString().trim().isNotEmpty ? '\n整表全文：\n${args['text']}' : ''}'
+                    ? '修改名称映射表：op=${args['op'] ?? '?'}${(args['from'] ?? '').toString().isNotEmpty ? ' ${args['from']}→${args['to']}' : (args['op'] == 'set' ? '（整表替换）' : '')}'
+                    : tool == 'edit_wb_entry'
+                        ? '修改世界书条目「${args['name'] ?? '?'}」：op=${args['op'] ?? 'replace'}${args['op'] == 'append' ? '（末尾追加）' : args['op'] == 'set_comment' ? '→「${args['text'] ?? '?'}」' : '：将"${(args['find'] ?? '').toString()}"替换为新内容'}'
                     : '$tool ${args.toString()}';
     final ok = await showDialog<bool>(
       context: context,
