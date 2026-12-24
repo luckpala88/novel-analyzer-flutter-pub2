@@ -1,6 +1,7 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:novel_analyzer/models/arc.dart';
 import 'package:novel_analyzer/models/world_book.dart';
 import 'package:novel_analyzer/state/app_state.dart';
 import 'package:novel_analyzer/services/chat_agent.dart';
@@ -62,4 +63,28 @@ void main() {
         false);
     expect((await runTool(st, 'set_name_map', {'op': 'set'})).ok, false);
   });
+
+  test('v1920回归：save_adapt_req场景1写入→get_adapt_context场景1读回', () async {
+  final st = make();
+  st.arcScan = ArcScan(arcs: [Arc(number: 1, title: '弧线1', chapterRange: '1-3')]);
+  // 默认构造的三map是const不可变——换可变实例（生产路径fromJson给的都是可变map）
+  st.worldBook = WorldBook(
+    nameMapping: st.worldBook!.nameMapping,
+    arcRequirements: {},
+    sceneRequirements: {},
+    shotRequirements: {},
+  );
+  var r = await runTool(st, 'save_adapt_req',
+      {'layer': 'scene', 'arc': 1, 'scene': 1, 'requirement': '洗脚原话必须出现'});
+  expect(r.ok, true);
+  expect(st.worldBook!.sceneRequirements['1_0'], '洗脚原话必须出现');
+  r = await runTool(st, 'get_adapt_context', {'arc': 1, 'scene': 1});
+  expect(r.ok, true);
+  expect(r.message.contains('洗脚原话必须出现'), true, reason: '场景1改编设定能读回');
+  r = await runTool(st, 'save_adapt_req',
+      {'layer': 'shot', 'arc': 1, 'scene': 1, 'requirement': '优先交叉对话互呛'});
+  expect(st.worldBook!.shotRequirements['1_0'], '优先交叉对话互呛');
+  r = await runTool(st, 'get_adapt_context', {'arc': 1, 'scene': 1, 'layer': 'shot'});
+  expect(r.message.contains('优先交叉对话互呛'), true, reason: '分镜改编设定能读回');
+});
 }

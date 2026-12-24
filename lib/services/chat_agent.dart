@@ -214,8 +214,11 @@ AgentToolResult _adaptContext(AppState state, String tool, Map<String, dynamic> 
   buf.writeln('【当前改编设定】');
   final g = (wb?.requirements ?? '').trim();
   final ar = (wb?.arcRequirements[arcKey] ?? '').trim();
-  final sr = scn >= 1 ? (wb?.sceneRequirements['${arcKey}_$scn'] ?? '').trim() : '';
-  final shotR = scn >= 1 ? (wb?.shotRequirements['${arcKey}_$scn'] ?? '').trim() : '';
+  // v1920：场景键与写入端对齐（save_adapt_req/UI都是0-based——scn为1-based
+  // 工具参数，读取必须-1。此前读'${arcKey}_$scn'错位一位=聊定写进'1_0'查
+  // '1_1'永远（无），TA 09:46实测对不上）
+  final sr = scn >= 1 ? (wb?.sceneRequirements['${arcKey}_${scn - 1}'] ?? '').trim() : '';
+  final shotR = scn >= 1 ? (wb?.shotRequirements['${arcKey}_${scn - 1}'] ?? '').trim() : '';
   buf.writeln('全局要求：${g.isEmpty ? '（无）' : g}');
   buf.writeln('弧线$arcNum改编设定：${ar.isEmpty ? '（无）' : ar}');
   if (scn >= 1) buf.writeln('场景$scn改编设定：${sr.isEmpty ? '（无）' : sr}');
