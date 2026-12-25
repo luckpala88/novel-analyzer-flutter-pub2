@@ -1133,27 +1133,46 @@ class ApiService {
   }
 
   /// 获取模型列表（GET /models）
-  /// v1529：擎天余额查询——POST {key}→{success,message,remaining_quota}
-  /// 返回(显示文本, 剩余额度数值)——v1530差额计算需要数值
+  /// v1928：擎天余额查询——官方查询页同款接口：GET {base}subscription+usage
+  /// （Bearer头）→总额度hard_limit_usd/已用total_usage÷100，剩余=总-已用；
+  /// 返回(显示文本, 剩余额度数值)——v1530差额计算需要数值；不限额=剩余-1
   Future<(String, double)> fetchQingtianBalance({
     required String apiKey,
   }) async {
-    final response = await http.post(
-      Uri.parse(ApiConfig.qingtianBalanceUrl),
-      headers: const {'Content-Type': 'application/json'},
-      body: '{"key":"$apiKey"}',
-    );
-    if (response.statusCode != 200) {
-      throw Exception('HTTP ${response.statusCode}');
+    final base = Uri.parse(ApiConfig.qingtianBalanceUrl);
+    final headers = {'Authorization': 'Bearer $apiKey'};
+    final rs = await Future.wait([
+      http.get(base.resolve('subscription'), headers: headers),
+      http.get(base.resolve('usage'), headers: headers),
+    ]);
+    for (final r in rs) {
+      if (r.statusCode == 401 || r.statusCode == 403) {
+        throw Exception('Key无效、已停用或额度不足');
+      }
+      if (r.statusCode == 429) {
+        throw Exception('查询过快，请稍后再试');
+      }
+      if (r.statusCode != 200) {
+        throw Exception('HTTP ${r.statusCode}');
+      }
     }
-    final data = jsonDecode(response.body) as Map<String, dynamic>;
-    if (data['success'] != true) {
-      throw Exception(data['message']?.toString() ?? '查询失败');
+    final sub = jsonDecode(rs[0].body) as Map<String, dynamic>;
+    final use = jsonDecode(rs[1].body) as Map<String, dynamic>;
+    if (sub['error'] != null || use['error'] != null) {
+      throw Exception('查询失败，请确认Key可用后再试');
     }
-    final msg = data['message']?.toString() ??
-        '剩余额度：${data['remaining_quota']}';
-    final remaining = (data['remaining_quota'] as num?)?.toDouble() ?? -1;
-    return (msg, remaining);
+    final total = (sub['hard_limit_usd'] as num?)?.toDouble() ?? -1;
+    final used = ((use['total_usage'] as num?)?.toDouble() ?? 0) / 100;
+    if (total < 0 || !use.containsKey('total_usage')) {
+      throw Exception('查询服务返回的数据不完整');
+    }
+    final unlimited = total == 100000000;
+    if (unlimited) {
+      return ('总额度：不限额｜已用：$used', -1.0);
+    }
+    final remaining = total - used;
+    final f = remaining.toStringAsFixed(remaining.truncateToDouble() == remaining ? 0 : 2);
+    return ('总额度：$total｜已用：$used｜剩余：$f', remaining);
   }
 
   Future<List<String>> fetchModels({

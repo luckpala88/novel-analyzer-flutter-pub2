@@ -155,9 +155,11 @@ class ApiConfig {
     'qingtian': 'http://www.qingtian.pro/v1',
   };
 
-  /// v1529：擎天余额查询端点（站点配套查询页，POST {key}→remaining_quota）
+  /// v1928：擎天余额查询端点——官方查询页 qingtian.pro/chaxun 同款接口
+  /// （GET {base}subscription+usage，Bearer头→总额度/已用，剩余=总-已用；
+  /// 旧chaxun-zongzhan端点v1529已废弃）
   static const String qingtianBalanceUrl =
-      'https://chaxun-zongzhan.qingtian.pro/api/query';
+      'https://qingtian.pro/chaxun/api/3000/';
 
   /// baseUrl允许修改的内置提供商（公益站）：修改值存builtinStash[provider]['baseUrl']
   static const Set<String> editableBaseProviders = {'gyz1', 'gyz2', 'gyz3', 'qingtian'};
