@@ -1084,7 +1084,7 @@ class _ChatPageState extends State<ChatPage>
             role: 'assistant',
             content: '…',
             ts: DateTime.now().millisecondsSinceEpoch,
-            model: cfg.model,
+            model: cfg.effectiveModel, // v1929：楼层头用effectiveModel（自定义槽位解析后）——cfg.model是基础字段useCustom时残留旧值致标签与实际模型不一致
             meta: chatMeta,
           ));
         });
