@@ -1137,7 +1137,7 @@ class ApiService {
   /// 双协议自动探测：①billing两段式 GET {base}subscription+usage（Bearer头，
   /// 擎天官方查询页同款）→hard_limit_usd/total_usage÷100 ②neko令牌式
   /// GET {base}/api/usage/token/（new-api系如sapi.zly168.cn，2026-12-26实测）
-  /// →quota单位÷500000=美元，另带user_quota账户级剩余；不限额=剩余-1
+  /// →quota单位÷500000=美元（只取令牌自身额度，账户级剩余不显示）；不限额=剩余-1
   Future<(String, double)> fetchQingtianBalance({
     required String apiKey,
     String? baseUrl,
@@ -1205,23 +1205,14 @@ class ApiService {
         final unlimited = data['unlimited_quota'] == true;
         final granted = ((data['total_granted'] as num?)?.toDouble() ?? 0) / 500000;
         final used = ((data['total_used'] as num?)?.toDouble() ?? 0) / 500000;
+        // v1931：只显示令牌自身额度（TA裁决：账户级user_quota剩余不是有用数据）
         final remainTok =
             ((data['total_available'] as num?)?.toDouble() ?? 0) / 500000;
-        var acct = '';
-        final uq = data['user_quota'];
-        final uqRemain = (uq is Map && uq['total_available'] != null)
-            ? (uq['total_available'] as num).toDouble() / 500000
-            : null;
-        if (uqRemain != null) {
-          acct =
-              '｜账户剩余：${uqRemain.toStringAsFixed(2)}';
-        }
         final f = remainTok.toStringAsFixed(2);
         if (unlimited) {
-          return ('令牌不限额｜已用：$used$acct', -1.0);
+          return ('令牌不限额｜已用：$used', -1.0);
         }
-        // v1930：差额记录用账户级剩余（new-api请求消耗的是账户额度，令牌额度只是上限）
-        return ('总额度：$granted｜已用：$used｜剩余：$f$acct', uqRemain ?? remainTok);
+        return ('总额度：$granted｜已用：$used｜剩余：$f', remainTok);
       } catch (e) {
         errors.add('令牌式($u): $e');
       }
