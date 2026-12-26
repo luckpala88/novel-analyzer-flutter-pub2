@@ -751,6 +751,96 @@ Future<void> _nameCheck(AppState state, String text) => TaskScope.run('prose', (
     });
   }
 
+  /// v1933：AI痕迹去除——本地扫描出报告→AI按报告定点改写（只改AI味处，
+  /// 情节/人物/因果/分镜结构行不动）；改写稿进结果卡+弹窗确认写回
+  Future<void> _deAiRewrite(AppState state, String text) =>
+      TaskScope.run('prose', () => _deAiRewriteZoned(state, text));
+
+  Future<void> _deAiRewriteZoned(AppState state, String text) async {
+    if (text.trim().isEmpty) return;
+    final report = DeAiScan.scan(text);
+    setState(() {
+      _isProcessing = true;
+      _statusText = '去AI味改写中（先本地扫描后定点修复）...';
+      _resultText = '';
+    });
+    try {
+      final systemPrompt =
+          '你是网文去AI味润色编辑。任务：按扫描报告定点修复正文的AI味表达——只改有问题的句子，其余内容一字不动。\n\n'
+          '## 铁律\n'
+          '- 情节/人物/因果/对话信息完全不变\n'
+          '- 以"场景N："或"分镜N"开头的结构行原样保留不动\n'
+          '- 只改报告命中的词句及同类表达；报告没提的地方不要动\n'
+          '- 直接输出修改后的完整正文，不要任何说明\n\n' +
+          PromptBuilder.deAiBlock(strict: true);
+      final userPrompt =
+          '【AI痕迹扫描报告】\n'
+          '${report.isEmpty ? '（词表零命中——按纪律通读全文，修复节奏均匀/缺乏态度/情绪判断式表达的句子）' : report}\n\n'
+          '【正文】\n$text';
+      state.api.clearAbort();
+      state.userAborted = false;
+      _addLog('去AI味改写开始：${text.length}字（报告${report.length}字）');
+      final config = state.getApiConfig('detect');
+      final result = await state.api.callApi(
+        task: '去AI味改写',
+        systemPrompt: systemPrompt,
+        userPrompt: userPrompt,
+        apiConfig: config,
+      );
+      if (!mounted) return;
+      if (!result.isSuccess) {
+        setState(() {
+          _isProcessing = false;
+          _statusText = '去AI味改写失败';
+        });
+        _addLog('去AI味改写失败: ${result.error ?? result.statusCode}');
+        return;
+      }
+      var newBody = TextCleaner.normalizeAiOutput(result.content).trim();
+      if (newBody.startsWith('```')) {
+        newBody = newBody
+            .replaceAll(RegExp(r'^```(?:\w+)?\s*'), '')
+            .replaceAll(RegExp(r'\s*```$'), '');
+      }
+      setState(() {
+        _isProcessing = false;
+        _resultText = newBody;
+        _statusText = '去AI味改写完成（${newBody.length}字）';
+      });
+      // 写回确认（文件是资产——用户明示才覆盖）
+      final write = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('去AI味改写完成'),
+          content: Text(
+              '新稿已显示在下方结果卡（${newBody.length}字，原文${text.length}字）。\n\n是否写回原文件覆盖？写回后可在此页滚动模式编辑处找回对比。'),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('仅查看'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('写回原文件'),
+            ),
+          ],
+        ),
+      );
+      if (write == true) {
+        _saveEditedContent(newBody);
+        _addLog('✓ 改写稿已写回原文件');
+      }
+    } catch (e) {
+      if (mounted) {
+        setState(() {
+          _isProcessing = false;
+          _statusText = '去AI味改写异常';
+        });
+        _addLog('去AI味改写异常: $e');
+      }
+    }
+  }
+
   /// 找问题审核：AI审读正文找逻辑/人设/节奏/文笔问题（替代AI浓度检测）
 Future<void> _findProblems(AppState state, String text) => TaskScope.run('prose', () => _findProblemsZoned(state, text)); // v1732：任务来源打标（终端分页+多页并发）
 /// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
@@ -1776,6 +1866,24 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                               ),
                               child: const Text(
                                 'AI痕迹',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _isProcessing
+                                  ? null
+                                  : () => _deAiRewrite(state, content),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                ),
+                                minimumSize: const Size(0, 28),
+                                foregroundColor: Colors.deepPurple.shade600,
+                              ),
+                              child: const Text(
+                                '去AI味',
                                 style: TextStyle(fontSize: 11.5),
                               ),
                             ),
