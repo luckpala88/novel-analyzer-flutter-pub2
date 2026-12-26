@@ -1133,46 +1133,100 @@ class ApiService {
   }
 
   /// 获取模型列表（GET /models）
-  /// v1928：擎天余额查询——官方查询页同款接口：GET {base}subscription+usage
-  /// （Bearer头）→总额度hard_limit_usd/已用total_usage÷100，剩余=总-已用；
-  /// 返回(显示文本, 剩余额度数值)——v1530差额计算需要数值；不限额=剩余-1
+  /// v1930：余额查询通用化——baseUrl参数化（擎天内置默认，自定义站点用户填）；
+  /// 双协议自动探测：①billing两段式 GET {base}subscription+usage（Bearer头，
+  /// 擎天官方查询页同款）→hard_limit_usd/total_usage÷100 ②neko令牌式
+  /// GET {base}/api/usage/token/（new-api系如sapi.zly168.cn，2026-12-26实测）
+  /// →quota单位÷500000=美元，另带user_quota账户级剩余；不限额=剩余-1
   Future<(String, double)> fetchQingtianBalance({
     required String apiKey,
+    String? baseUrl,
   }) async {
-    final base = Uri.parse(ApiConfig.qingtianBalanceUrl);
     final headers = {'Authorization': 'Bearer $apiKey'};
-    final rs = await Future.wait([
-      http.get(base.resolve('subscription'), headers: headers),
-      http.get(base.resolve('usage'), headers: headers),
-    ]);
-    for (final r in rs) {
-      if (r.statusCode == 401 || r.statusCode == 403) {
-        throw Exception('Key无效、已停用或额度不足');
+    final errors = <String>[];
+    // 前缀规范化：去尾斜杠后统一拼
+    var prefix = (baseUrl ?? ApiConfig.qingtianBalanceUrl).trim();
+    while (prefix.endsWith('/')) {
+      prefix = prefix.substring(0, prefix.length - 1);
+    }
+    // ①billing两段式（擎天/官方dashboard风格）
+    try {
+      final rs = await Future.wait([
+        http.get(Uri.parse('$prefix/subscription'), headers: headers),
+        http.get(Uri.parse('$prefix/usage'), headers: headers),
+      ]);
+      for (final r in rs) {
+        if (r.statusCode == 401 || r.statusCode == 403) {
+          throw Exception('Key无效、已停用或额度不足');
+        }
+        if (r.statusCode == 429) {
+          throw Exception('查询过快，请稍后再试');
+        }
+        if (r.statusCode != 200) {
+          throw Exception('HTTP ${r.statusCode}');
+        }
       }
-      if (r.statusCode == 429) {
-        throw Exception('查询过快，请稍后再试');
+      final sub = jsonDecode(rs[0].body) as Map<String, dynamic>;
+      final use = jsonDecode(rs[1].body) as Map<String, dynamic>;
+      if (sub['error'] != null || use['error'] != null) {
+        throw Exception('查询失败，请确认Key可用后再试');
       }
-      if (r.statusCode != 200) {
-        throw Exception('HTTP ${r.statusCode}');
+      final total = (sub['hard_limit_usd'] as num?)?.toDouble() ?? -1;
+      final used = ((use['total_usage'] as num?)?.toDouble() ?? 0) / 100;
+      if (total < 0 || !use.containsKey('total_usage')) {
+        throw Exception('查询服务返回的数据不完整');
+      }
+      final unlimited = total == 100000000;
+      if (unlimited) {
+        return ('总额度：不限额｜已用：$used', -1.0);
+      }
+      final remaining = total - used;
+      final f =
+          remaining.toStringAsFixed(remaining.truncateToDouble() == remaining ? 0 : 2);
+      return ('总额度：$total｜已用：$used｜剩余：$f', remaining);
+    } catch (e) {
+      if ('$e'.contains('Key无效') || '$e'.contains('查询过快')) rethrow;
+      errors.add('billing两段式: $e');
+    }
+    // ②neko令牌式（new-api系）：先试前缀再试站点根（用户可能填到/v1）
+    final origin = Uri.parse(prefix).origin;
+    for (final u in ['$prefix/api/usage/token/', '$origin/api/usage/token/']) {
+      try {
+        final r = await http.get(Uri.parse(u), headers: headers);
+        if (r.statusCode != 200) {
+          // v1930：带响应体自证（new-api限频返回400+message，裸状态码查不了案）
+          throw Exception('HTTP ${r.statusCode} ${r.body.length < 300 ? r.body : r.body.substring(0, 300)}');
+        }
+        final d = jsonDecode(r.body) as Map<String, dynamic>;
+        if (d['code'] != true || d['data'] is! Map) {
+          throw Exception('${d['message'] ?? '返回形态不符'}');
+        }
+        final data = d['data'] as Map<String, dynamic>;
+        final unlimited = data['unlimited_quota'] == true;
+        final granted = ((data['total_granted'] as num?)?.toDouble() ?? 0) / 500000;
+        final used = ((data['total_used'] as num?)?.toDouble() ?? 0) / 500000;
+        final remainTok =
+            ((data['total_available'] as num?)?.toDouble() ?? 0) / 500000;
+        var acct = '';
+        final uq = data['user_quota'];
+        final uqRemain = (uq is Map && uq['total_available'] != null)
+            ? (uq['total_available'] as num).toDouble() / 500000
+            : null;
+        if (uqRemain != null) {
+          acct =
+              '｜账户剩余：${uqRemain.toStringAsFixed(2)}';
+        }
+        final f = remainTok.toStringAsFixed(2);
+        if (unlimited) {
+          return ('令牌不限额｜已用：$used$acct', -1.0);
+        }
+        // v1930：差额记录用账户级剩余（new-api请求消耗的是账户额度，令牌额度只是上限）
+        return ('总额度：$granted｜已用：$used｜剩余：$f$acct', uqRemain ?? remainTok);
+      } catch (e) {
+        errors.add('令牌式($u): $e');
       }
     }
-    final sub = jsonDecode(rs[0].body) as Map<String, dynamic>;
-    final use = jsonDecode(rs[1].body) as Map<String, dynamic>;
-    if (sub['error'] != null || use['error'] != null) {
-      throw Exception('查询失败，请确认Key可用后再试');
-    }
-    final total = (sub['hard_limit_usd'] as num?)?.toDouble() ?? -1;
-    final used = ((use['total_usage'] as num?)?.toDouble() ?? 0) / 100;
-    if (total < 0 || !use.containsKey('total_usage')) {
-      throw Exception('查询服务返回的数据不完整');
-    }
-    final unlimited = total == 100000000;
-    if (unlimited) {
-      return ('总额度：不限额｜已用：$used', -1.0);
-    }
-    final remaining = total - used;
-    final f = remaining.toStringAsFixed(remaining.truncateToDouble() == remaining ? 0 : 2);
-    return ('总额度：$total｜已用：$used｜剩余：$f', remaining);
+    throw Exception('余额查询失败（已试billing两段式+令牌式）——${errors.last}');
   }
 
   Future<List<String>> fetchModels({

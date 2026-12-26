@@ -246,6 +246,10 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
   final _modelCtrl = TextEditingController();
   // v1224：公益站baseUrl可编辑（默认gcli.ggchan.dev，改值存builtinStash[provider]['baseUrl']）
   final _gyzBaseCtrl = TextEditingController();
+  // v1930：余额查询网址（擎天覆盖+自定义1/2，填一次持久化到配置）
+  final _qingtianBalCtrl = TextEditingController();
+  final _customBalCtrl = TextEditingController();
+  final _custom2BalCtrl = TextEditingController();
   // v1529：擎天余额显示（进面板自动查一次+查余额键手动刷新）
   String _balanceText = '';
   bool _fetchingBalance = false;
@@ -276,7 +280,8 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
     }
     // v1581：进面板不再自动查余额（自动查询改为请求收尾后触发）——
     // 只载入历史显示上次查得的余额，手动"查余额"键随时刷新
-    if (_config.provider == 'qingtian') {
+    // v1930：擎天+自定义槽（填了余额查询网址）都载入历史显示
+    if (_config.effectiveBalanceUrl.isNotEmpty) {
       _loadBalanceHistory();
       // 显示上次记录值（没有记录=还没查过）
       if (_balanceHistory.isNotEmpty) {
@@ -317,10 +322,20 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
     }
     setState(() => _fetchingBalance = true);
     try {
-      final (msg, remaining) = await context
+      final url = _config.effectiveBalanceUrl;
+    if (url.isEmpty) {
+      if (mounted) {
+        setState(() {
+          _balanceText = '先填余额查询网址';
+          _fetchingBalance = false;
+        });
+      }
+      return;
+    }
+    final (msg, remaining) = await context
           .read<AppState>()
           .api
-          .fetchQingtianBalance(apiKey: key);
+          .fetchQingtianBalance(apiKey: key, baseUrl: url);
       if (mounted) {
         setState(() {
           _balanceText = msg;
@@ -337,6 +352,50 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
       }
     }
   }
+
+  /// v1930：余额行（余额文本+查余额键）——擎天/自定义槽共用一套渲染
+  Widget _balanceRow() => Row(
+    children: [
+      Expanded(
+        child: Text(
+          _fetchingBalance
+              ? '余额查询中...'
+              : (_balanceText.isEmpty ? '' : _balanceText),
+          // v1533：字号×2+加粗醒目（用户裁决：余额是重点信息）
+          style: TextStyle(
+            fontSize: 15,
+            fontWeight: FontWeight.w700,
+            color: _balanceText.startsWith('查询失败')
+                ? Colors.red.shade700
+                : Colors.green.shade800,
+          ),
+        ),
+      ),
+      MiniButton(
+        label: '查余额',
+        enabled: true,
+        onTap: _fetchingBalance ? null : _fetchBalance,
+      ),
+    ],
+  );
+
+  /// v1930：余额查询网址输入框——填接口前缀（程序自动探测billing两段式/
+  /// 令牌式两种协议）；擎天留空=内置官方接口；填一次存进配置持久化
+  Widget _balanceUrlField(
+    TextEditingController ctl,
+    String label,
+    void Function(String) onChanged,
+  ) => TextField(
+    decoration: InputDecoration(
+      labelText: label,
+      hintText: 'https://站点 或 https://站点/查询接口前缀/',
+      helperText: '程序自动探测查询协议（擎天式/令牌式）；擎天留空=用内置接口',
+      border: const OutlineInputBorder(),
+      isDense: true,
+    ),
+    controller: ctl,
+    onChanged: onChanged,
+  );
 
   /// v1530：余额历史落盘+差额计算——全局存储（余额跟着key不跟书），
   /// key掩码不一致=换了key，历史重置；最多存3次
@@ -397,6 +456,9 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
     _custom2ModelCtrl.dispose();
     _modelCtrl.dispose();
     _gyzBaseCtrl.dispose();
+    _qingtianBalCtrl.dispose();
+    _customBalCtrl.dispose();
+    _custom2BalCtrl.dispose();
     _autoFetchDebounce?.cancel();
     super.dispose();
   }
@@ -477,6 +539,12 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
       _custom2KeyCtrl.text = _config.custom2ApiKey;
     if (_custom2ModelCtrl.text != _config.custom2Model)
       _custom2ModelCtrl.text = _config.custom2Model;
+    if (_qingtianBalCtrl.text != _config.balanceUrl)
+        _qingtianBalCtrl.text = _config.balanceUrl;
+    if (_customBalCtrl.text != _config.customBalanceUrl)
+        _customBalCtrl.text = _config.customBalanceUrl;
+    if (_custom2BalCtrl.text != _config.custom2BalanceUrl)
+        _custom2BalCtrl.text = _config.custom2BalanceUrl;
     if (_modelCtrl.text != _config.model) _modelCtrl.text = _config.model;
     // v1224：公益站baseUrl控制器同步（effective值=改过用改的/没改用默认）
     final gyzBase = _config.effectiveApiBase;
@@ -495,6 +563,9 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
           external.customApiKey != _config.customApiKey ||
           external.customModel != _config.customModel ||
           external.model != _config.model ||
+          external.balanceUrl != _config.balanceUrl ||
+          external.customBalanceUrl != _config.customBalanceUrl ||
+          external.custom2BalanceUrl != _config.custom2BalanceUrl ||
           external.useCustom != _config.useCustom) {
         _config = ApiConfig.fromJson(external.toJson());
         _syncControllers();
@@ -772,34 +843,17 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
                   _scheduleAutoFetch(); // 模型不写死：key填完自动拉/models
                 },
               ),
+              // v1930：擎天余额查询网址可覆盖（空=内置官方查询接口，填一次持久化）
+              if (_config.provider == 'qingtian')
+                _balanceUrlField(_qingtianBalCtrl, '余额查询网址（擎天）', (v) {
+                  _config.balanceUrl = v.trim();
+                  _saveNow();
+                }),
               // v1529：擎天余额行——进面板自动查+查余额键手动刷新
               if (_config.provider == 'qingtian')
                 Padding(
                   padding: const EdgeInsets.only(top: 4),
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          _fetchingBalance
-                              ? '余额查询中...'
-                              : (_balanceText.isEmpty ? '' : _balanceText),
-                          // v1533：字号×2+加粗醒目（用户裁决：余额是重点信息）
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w700,
-                            color: _balanceText.startsWith('查询失败')
-                                ? Colors.red.shade700
-                                : Colors.green.shade800,
-                          ),
-                        ),
-                      ),
-                      MiniButton(
-                        label: '查余额',
-                        enabled: true,
-                        onTap: _fetchingBalance ? null : _fetchBalance,
-                      ),
-                    ],
-                  ),
+                  child: _balanceRow(),
                 ),
               if (_config.provider == 'qingtian' &&
                   _balanceHistory.isNotEmpty)
@@ -1014,6 +1068,17 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
                   }),
                 ),
               ],
+              const SizedBox(height: 12),
+              // v1930：自定义2余额查询——同自定义1
+              _balanceUrlField(_custom2BalCtrl, '余额查询网址（自定义2）', (v) {
+                _config.custom2BalanceUrl = v.trim();
+                _saveNow();
+              }),
+              if (_config.custom2BalanceUrl.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: _balanceRow(),
+                ),
             ] else ...[
               // 自定义1配置
               TextField(
@@ -1109,6 +1174,17 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
                   }),
                 ),
               ],
+              const SizedBox(height: 12),
+              // v1930：自定义1余额查询——填接口前缀持久化，双协议自动探测
+              _balanceUrlField(_customBalCtrl, '余额查询网址（自定义1）', (v) {
+                _config.customBalanceUrl = v.trim();
+                _saveNow();
+              }),
+              if (_config.customBalanceUrl.trim().isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4),
+                  child: _balanceRow(),
+                ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,

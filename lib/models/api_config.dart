@@ -15,6 +15,10 @@ class ApiConfig {
   String custom2ApiBase;
   String custom2Model;
   String customSlot; // useCustom=true时选哪个槽：'custom'(默认)/'custom2'
+  // v1930：余额查询网址（填接口前缀，双协议自动探测：billing两段式/neko令牌式）
+  String balanceUrl; // 擎天覆盖（空=内置qingtianBalanceUrl）
+  String customBalanceUrl; // 自定义1
+  String custom2BalanceUrl; // 自定义2
   double temperature;
   int maxTokens;
   String formatMode; // 'json' or 'compatible'
@@ -69,6 +73,9 @@ class ApiConfig {
     this.custom2ApiBase = '',
     this.custom2Model = '',
     this.customSlot = 'custom',
+    this.balanceUrl = '',
+    this.customBalanceUrl = '',
+    this.custom2BalanceUrl = '',
     this.temperature = 0.3,
     this.maxTokens = 8192,
     this.formatMode = 'compatible',
@@ -96,6 +103,9 @@ class ApiConfig {
       custom2ApiBase: json['custom2ApiBase'] ?? '',
       custom2Model: json['custom2Model'] ?? '',
       customSlot: json['customSlot'] ?? 'custom',
+      balanceUrl: json['balanceUrl'] ?? '',
+      customBalanceUrl: json['customBalanceUrl'] ?? '',
+      custom2BalanceUrl: json['custom2BalanceUrl'] ?? '',
       temperature: (json['temperature'] ?? 0.3).toDouble(),
       maxTokens: json['maxTokens'] ?? 8192,
       formatMode: json['formatMode'] ?? 'compatible',
@@ -121,6 +131,9 @@ class ApiConfig {
     'custom2ApiBase': custom2ApiBase,
     'custom2Model': custom2Model,
     'customSlot': customSlot,
+    if (balanceUrl.isNotEmpty) 'balanceUrl': balanceUrl,
+    if (customBalanceUrl.isNotEmpty) 'customBalanceUrl': customBalanceUrl,
+    if (custom2BalanceUrl.isNotEmpty) 'custom2BalanceUrl': custom2BalanceUrl,
     'temperature': temperature,
     'maxTokens': maxTokens,
     'formatMode': formatMode,
@@ -140,6 +153,17 @@ class ApiConfig {
   String get effectiveModel => !useCustom
       ? model
       : (customSlot == 'custom2' ? custom2Model : customModel);
+
+  /// v1930：余额查询网址——擎天空=内置默认；自定义槽=用户填的前缀；
+  /// 其它内置提供商不支持（面板不显示输入框）
+  String get effectiveBalanceUrl {
+    if (!useCustom) {
+      return provider == 'qingtian'
+          ? (balanceUrl.trim().isNotEmpty ? balanceUrl.trim() : qingtianBalanceUrl)
+          : '';
+    }
+    return (customSlot == 'custom2' ? custom2BalanceUrl : customBalanceUrl).trim();
+  }
 
   /// 内置提供商官方端点（v469 BUILTIN_PROVIDERS对齐+Gemini官方OpenAI兼容层）
   /// v1224：+硅基流动/OpenRouter/公益站×3（公益站默认base相同，允许修改）
