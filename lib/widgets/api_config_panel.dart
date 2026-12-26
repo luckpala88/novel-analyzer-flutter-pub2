@@ -1074,11 +1074,10 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
                 _config.custom2BalanceUrl = v.trim();
                 _saveNow();
               }),
-              if (_config.custom2BalanceUrl.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: _balanceRow(),
-                ),
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: _balanceRow(),
+              ),
             ] else ...[
               // 自定义1配置
               TextField(
@@ -1180,11 +1179,12 @@ class _ApiConfigPanelState extends State<ApiConfigPanel> {
                 _config.customBalanceUrl = v.trim();
                 _saveNow();
               }),
-              if (_config.customBalanceUrl.trim().isNotEmpty)
-                Padding(
-                  padding: const EdgeInsets.only(top: 4),
-                  child: _balanceRow(),
-                ),
+              // v1932：余额行常驻（TA 14:08反馈填网址后才出现按钮找不到）——
+              // 没填网址点查余额会提示"先填余额查询网址"
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: _balanceRow(),
+              ),
               const SizedBox(height: 12),
               Wrap(
                 spacing: 8,
