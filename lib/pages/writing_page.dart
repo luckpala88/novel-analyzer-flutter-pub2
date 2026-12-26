@@ -3504,35 +3504,10 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
 
         var leadProse = leadProseOf(cleanContent);
         if (leadProse.length >= 40) {
-          _addLog('⚠️ 顺序违规：分镜1结构块前有${leadProse.length}字正文（判废拒收），重试一次...');
-          final retryUser =
-              '$userPrompt\n\n## ⚠️ 上一次输出已拒收：你把正文写在了分镜1结构块之前。'
-              '请重新输出完整内容：第一行=场景头，之后每个分镜必须【结构块行在前→该镜正文在后】，'
-              '任何正文不得出现在"分镜1"行之前，严禁先写正文再补结构块。';
-          final rRetry = await state.api.callApi(
-            systemPrompt: systemPrompt,
-            userPrompt: retryUser,
-            apiConfig: config,
-          );
-          if (rRetry.isSuccess) {
-            var n2 = TextCleaner.normalizeAiOutput(
-              rRetry.content,
-              jsonMode: config.formatMode == 'json',
-            );
-            n2 = TextCleaner.decodeLiteralNewlines(
-              TextCleaner.stripDecorativeEmoji(
-                TextCleaner.dedupeShotBlocks(n2),
-              ),
-            );
-            if (leadProseOf(n2).length < 40) {
-              cleanContent = n2;
-              _addLog('✓ 重试输出顺序合规，已采用（${n2.length}字）');
-            } else {
-              _addLog('⚠️ 重试仍违规，保留原输出——请用分镜卡手动修复顺序');
-            }
-          } else {
-            _addLog('重试请求失败：${rRetry.error ?? rRetry.statusCode}，保留原输出');
-          }
+          // v1936：TA 02:03裁决——顺序违规不再判废重试（重试=整篇全量重发，
+          // 7883字输出实测白烧一次调用；顺序实际无所谓）。
+          // 保留检出日志供观察，原输出直接采用
+          _addLog('ℹ️ 分镜1结构块前有${leadProse.length}字正文（顺序提示，不判废直接采用）');
         }
         _addLog('API返回：${result.content.length}字');
         // v513b：整场景原文相似度检测——场景切片对照
