@@ -1038,7 +1038,8 @@ class _ChatPageState extends State<ChatPage>
         '也可以闲聊；同时你是本APP「网文拆解器」的功能助手，作者问APP功能/选项/流程时按下助手手册解答，'
         '手册没写的不要编。回答直接自然，不需要客套。当前书目：${state.currentBook}'
         '${state.chapters.isNotEmpty ? '（共${state.chapters.length}章）' : ''}。\n\n'
-        '${PromptBuilderHelp.appHelpDoc}\n\n$agentToolDoc$focusStyle';
+        '${PromptBuilderHelp.appHelpDoc}\n\n$agentToolDoc$focusStyle'
+        '${PromptBuilder.deAiChatNote}'; // v1935：聊天AI知晓去AI味纪律（写讨论稿/改正文时遵循）
 
     // v838：文本类附件注入prompt（图片走vision）；文本上限60KB防prompt爆炸
     String textAll = text;
