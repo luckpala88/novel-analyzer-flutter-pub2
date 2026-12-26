@@ -194,6 +194,7 @@ class AppState extends ChangeNotifier {
   bool writingImitateAuthor = false; // v313：模仿原文作者（创作时注入弧线原文范文）
   bool writingPlagiarismCheck = true; // v755：防抄袭检测开关（关=不检测不比较）
   bool writingPostCheck = true; // v758：分镜校验开关（正文是否按分镜维度创作；字数只是其中一项）
+  bool writingDeAi = false; // v1933：去AI味开关——开=续写链注入去AI味规则（改编/二创链恒注强化版不受开关限制）
   bool writingFreeMode = false; // v545：自由创作——不注入世界书分镜结构（其余照注）
   bool writingFreeContinue = false; // v792：自由分支二选一——true=续写链，false=改编链
   bool writingXuFree = false; // v1063：续写链自由子开关——false=沿分镜(条目可能有分镜)，true=自由续写
@@ -1553,6 +1554,8 @@ class AppState extends ChangeNotifier {
     // v758：分镜校验开关（默认开）
     writingPostCheck =
         storage.readFile('${p}writing_post_check.flag') != 'false';
+    // v1933：去AI味开关（默认关）
+    writingDeAi = storage.readFile('${p}writing_de_ai.flag') == 'true';
     // v545：自由创作开关
     writingFreeMode =
         storage.readFile('${p}writing_free_mode.flag') == 'true';
@@ -2474,6 +2477,16 @@ class AppState extends ChangeNotifier {
     writingPostCheck = v;
     storage.writeFile(
       '${storage.bookPath}writing_post_check.flag',
+      v ? 'true' : 'false',
+    );
+    notifyListeners();
+  }
+
+  /// v1933：去AI味开关持久化
+  void setWritingDeAi(bool v) {
+    writingDeAi = v;
+    storage.writeFile(
+      '${storage.bookPath}writing_de_ai.flag',
       v ? 'true' : 'false',
     );
     notifyListeners();

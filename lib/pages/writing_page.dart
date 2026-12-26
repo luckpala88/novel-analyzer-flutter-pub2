@@ -1115,6 +1115,12 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
                         )),
                   ),
                   MiniButton(
+                    label: '去AI味',
+                    primary: state.writingDeAi,
+                    onTap: () => setState(() =>
+                        state.setWritingDeAi(!state.writingDeAi)),
+                  ),
+                  MiniButton(
                     label: '校验',
                     primary: state.writingPostCheck,
                     onTap: () => setState(() => state.setWritingPostCheck(
@@ -2338,6 +2344,13 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
   /// 天然好）。前文衔接用已生成正文尾部。失败重试2次→该镜正文空缺
   /// （结构保留，可单镜补生成）。返回组装好的场景正文；世界书结构
   /// 解析不出（无分镜）返回null→调用方fallback整场景模式
+  /// v1933：去AI味规则注入——改编/二创链恒注强化版（TA：二创时更要遵循）；
+  /// 续写链受"去AI味"开关注普通版
+  String _deAiFor(AppState state, {required bool adaptChain}) {
+    if (adaptChain) return PromptBuilder.deAiBlock(strict: true);
+    return state.writingDeAi ? PromptBuilder.deAiBlock() : '';
+  }
+
   Future<String?> _generateShotByShot(
     AppState state,
     ApiConfig config,
@@ -2554,7 +2567,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
         }
         final cResult = await state.api.callApi(
           task: '分镜式续写',  // v824任务级反馈
-          systemPrompt: PromptBuilder.buildSingleShotWriteSystemPrompt(),
+          systemPrompt: PromptBuilder.buildSingleShotWriteSystemPrompt() +
+              _deAiFor(state, adaptChain: !state.writingFreeContinue),
           userPrompt: cUser,
           apiConfig: config,
         );
@@ -2736,7 +2750,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
             prevShots: prevShots,
           );
           final r2 = await state.api.callApi(
-            systemPrompt: PromptBuilder.buildSingleShotWriteSystemPrompt(),
+            systemPrompt: PromptBuilder.buildSingleShotWriteSystemPrompt() +
+                _deAiFor(state, adaptChain: !state.writingFreeContinue),
             userPrompt: retakeUser,
             apiConfig: config,
           );
@@ -2888,7 +2903,8 @@ Future<void> _genSingleShot( AppState state, WritingItem w, int shotIdx, { bool 
             final rwUser =
                 '【需要改写的正文】\n$body\n\n【与原文雷同的片段（必须全部换说法）】\n${hits.take(8).join('\n')}';
             final rwResult = await state.api.callApi(
-              systemPrompt: rwSys,
+              systemPrompt: rwSys +
+                  _deAiFor(state, adaptChain: !state.writingFreeContinue),
               userPrompt: rwUser,
               apiConfig: config,
             );
@@ -3041,6 +3057,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
       final String systemPrompt;
       if (isContinue) {
         systemPrompt = PromptBuilder.buildContinueWritingSystemPrompt() +
+            _deAiFor(state, adaptChain: false) +
             state.writerStyleBlock +
             PromptBuilder.styleNoteAsk; // v952：续写链+风格卡+搭便车沉淀
         _addLog('🟦 续写创作链：独立续写system prompt（无分镜逻辑）');
@@ -3054,6 +3071,7 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
           sp += PromptBuilder.freeModeOverride();
         }
         systemPrompt = sp +
+            _deAiFor(state, adaptChain: true) +
             state.writerStyleBlock +
             PromptBuilder.styleNoteAsk; // v952：风格卡+搭便车沉淀
         _addLog('🟧 改编创作链：改编system prompt${effectiveFree ? '（自由改编覆盖令）' : '（沿分镜）'}');
@@ -3548,7 +3566,8 @@ Future<bool> _createSceneWriting( AppState state, String arcKey, int si, { bool 
             final rwUser =
                 '【需要改写的正文】\n$cleanContent\n\n【与原文雷同的片段（必须全部换说法）】\n${hits.take(8).join('\n')}';
             final rwResult = await state.api.callApi(
-              systemPrompt: rwSys,
+              systemPrompt: rwSys +
+                  _deAiFor(state, adaptChain: !state.writingFreeContinue),
               userPrompt: rwUser,
               apiConfig: config,
             );

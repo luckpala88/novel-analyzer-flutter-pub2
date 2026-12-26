@@ -18,6 +18,8 @@ import '../utils/encoding_detector.dart';
 import '../utils/name_map.dart';
 import '../utils/text_cleaner.dart';
 import '../utils/prompt_preview.dart';
+import '../utils/prompt_builder.dart';
+import '../utils/de_ai_scanner.dart';
 import '../utils/v469_style.dart';
 import '../widgets/api_config_panel.dart';
 import '../widgets/api_log_panel.dart';
@@ -735,6 +737,20 @@ Future<void> _nameCheck(AppState state, String text) => TaskScope.run('prose', (
     _addLog('✓ 并入$added行映射建议');
   }
 
+  /// v1933：本地AI痕迹扫描（零API成本）——词表命中+副词密度，结果进结果卡
+  void _aiTraceScan(AppState state, String text) {
+    if (text.trim().isEmpty) {
+      setState(() => _resultText = '（无正文可扫描）');
+      return;
+    }
+    final report = DeAiScan.scan(text);
+    _addLog('AI痕迹扫描：${text.length}字');
+    setState(() {
+      _resultText = report;
+      _statusText = 'AI痕迹扫描完成（本地词表，未调用API）';
+    });
+  }
+
   /// 找问题审核：AI审读正文找逻辑/人设/节奏/文笔问题（替代AI浓度检测）
 Future<void> _findProblems(AppState state, String text) => TaskScope.run('prose', () => _findProblemsZoned(state, text)); // v1732：任务来源打标（终端分页+多页并发）
 /// v1732：被上方 [TaskScope.run] 包装器调用——整条异步链在任务来源zone内
@@ -753,7 +769,9 @@ Future<void> _findProblems(AppState state, String text) => TaskScope.run('prose'
           '1. 情节逻辑：逻辑漏洞、因果不通、前后矛盾\n' +
           '2. 人设一致性：角色行为是否符合性格设定，有无OOC\n' +
           '3. 节奏问题：拖沓、跳跃、高潮不足、分镜比例失调\n' +
-          '4. 文笔质量：病句、用词不当、描写空洞、AI味（如"宛如""仿佛""映入眼帘"等AI常用词）\n' +
+          '4. AI痕迹（重点核查，逐条对照词表与密度阈值）：\n' +
+          PromptBuilder.deAiDetectRules() +
+          '文笔质量：病句、用词不当、描写空洞\n' +
           '5. 读者体验：毒点、出戏、无聊段落、不合理之处\n' +
           '6. 结构完整：遗漏的分镜、未交代的伏笔、断裂的过渡\n' +
           '7. 表述层执行（v943）：正文若带分镜结构——①手法(Trick)维度对应正文段：核心特质是否被直接陈述（"他很骄傲/她很美"式结论词=问题，应侧写）②交手回合(Choreo)维度/场景"交手回合："段（存量条目为"编排："）的入口/节奏链/详略/落点是否被执行③维度行的讲法要求（文风/笔墨/语感）是否落实。只对照条目里实际存在的维度检查，没有的不查\n\n' +
@@ -1741,6 +1759,23 @@ Future<void> _rewrite(AppState state, String text) => TaskScope.run('prose', () 
                               ),
                               child: const Text(
                                 '找问题',
+                                style: TextStyle(fontSize: 11.5),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: _isProcessing
+                                  ? null
+                                  : () => _aiTraceScan(state, content),
+                              style: TextButton.styleFrom(
+                                visualDensity: VisualDensity.compact,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 7,
+                                ),
+                                minimumSize: const Size(0, 28),
+                              ),
+                              child: const Text(
+                                'AI痕迹',
                                 style: TextStyle(fontSize: 11.5),
                               ),
                             ),
